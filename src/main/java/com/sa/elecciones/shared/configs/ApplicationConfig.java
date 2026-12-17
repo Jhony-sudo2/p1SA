@@ -1,6 +1,5 @@
 package com.sa.elecciones.shared.configs;
 
-import com.sa.elecciones.shared.errors.InvalidUserException;
 import com.sa.elecciones.users.infrastructure.persistence.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
