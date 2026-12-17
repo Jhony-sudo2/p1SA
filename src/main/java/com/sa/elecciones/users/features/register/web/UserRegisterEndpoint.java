@@ -19,7 +19,7 @@ public class UserRegisterEndpoint {
         this.userRegisterUseCase = userRegisterUseCase;
     }
 
-    @PostMapping("/api/users")
+    @PostMapping("/v1/users")
     public ResponseEntity<UserRegisterResponse> registerUser(@RequestBody @Valid UserRegisterRequest request) {
         UserRegisterCommand command = Mapper.toCommand(request);
         UserRegisterResult result = userRegisterUseCase.handle(command);

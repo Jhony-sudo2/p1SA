@@ -1,99 +1,64 @@
 package com.sa.elecciones.shared.configs;
 
-import java.security.Key;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
+import com.sa.elecciones.shared.security.errors.InvalidTokenException;
+import com.sa.elecciones.shared.security.model.VerifiedToken;
+import com.sa.elecciones.shared.security.port.ITokenVerifier;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
 
 @Component
-public class HeaderAuthInterceptor implements org.springframework.web.servlet.HandlerInterceptor {
-    @Value("${security.jwt.secret-key}")
-    private String secretKey;
+public class HeaderAuthInterceptor implements HandlerInterceptor {
+  private final ITokenVerifier tokenVerifier;
 
-    @Override
-    public boolean preHandle(HttpServletRequest request,
-            HttpServletResponse response,
-            Object handler) throws Exception {
+  public HeaderAuthInterceptor(ITokenVerifier tokenVerifier) {
+    this.tokenVerifier = tokenVerifier;
+  }
 
-        String path = request.getRequestURI();
-        System.out.println("Interceptando solicitud a: " + path);
-        if (isPublic(path, request.getMethod())) {
-            return true;
-        }
-        System.out.println("Requiriendo autenticación para: " + path);
-
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return false;
-        }
-
-        try {
-            String token = authHeader.substring(7);
-
-            Claims claims = Jwts.parserBuilder()
-                    .setSigningKey(getSignInKey())
-                    .build()
-                    .parseClaimsJws(token)
-                    .getBody();
-            String type = claims.get("type", String.class);
-            if (type != null && "SERVICE".equals(type)) {
-
-                String serviceName = claims.getSubject();
-
-                if (serviceName == null) {
-                    return unauthorized(response);
-                }
-
-                request.setAttribute("service", serviceName);
-                request.setAttribute("authType", "SERVICE");
-
-                return true;
-            }
-            Long userId = Long.valueOf(claims.get("userId").toString());
-
-            List<String> roles;
-            Object rolesObj = claims.get("roles");
-
-            if (rolesObj instanceof List<?>) {
-                roles = ((List<?>) rolesObj).stream()
-                        .map(String::valueOf)
-                        .toList();
-            } else {
-                roles = List.of(rolesObj.toString());
-            }
-
-            request.setAttribute("userId", userId);
-            request.setAttribute("roles", roles);
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("TOKEN INVALIDO: " + e.getMessage());
-            return unauthorized(response);
-        }
+  @Override
+  public boolean preHandle(
+      HttpServletRequest request, HttpServletResponse response, Object handler) {
+    String path = request.getRequestURI();
+    if (isPublic(path, request.getMethod())) {
+      return true;
     }
 
-    private boolean isPublic(String path, String method) {
-        return path.startsWith("/api/v1/auth")
-                || (path.startsWith("/api/v1/document-types") && method.equals("GET"))
-                || path.startsWith("/api/v3/api-docs");
+    String authHeader = request.getHeader("Authorization");
+    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+      return unauthorized(response);
     }
 
-    private Key getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
-    }
+    String token = authHeader.substring(7);
+    try {
+      VerifiedToken verifiedToken = tokenVerifier.verify(token);
+      if (verifiedToken.isServiceToken()) {
+        request.setAttribute("service", verifiedToken.serviceName());
+        request.setAttribute("authType", verifiedToken.authType());
+        return true;
+      }
 
-    private boolean unauthorized(HttpServletResponse response) {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        return false;
+      if (verifiedToken.userId() == null) {
+        return unauthorized(response);
+      }
+      request.setAttribute("userId", verifiedToken.userId());
+      request.setAttribute("roles", verifiedToken.roles());
+      return true;
+    } catch (InvalidTokenException exception) {
+      return unauthorized(response);
     }
+  }
+
+  private boolean isPublic(String path, String method) {
+    return "/v1/login".equals(path) || path.startsWith("/api/v1/auth")
+        || (path.startsWith("/api/v1/document-types") && "GET".equals(method))
+        || path.startsWith("/api/v3/api-docs")
+        || path.startsWith("/api/v1/login")
+        || path.startsWith("/api/v1/users") && "POST".equals(method);
+  }
+
+  private boolean unauthorized(HttpServletResponse response) {
+    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    return false;
+  }
 }

@@ -1,0 +1,92 @@
+package com.sa.elecciones.shared.errors;
+
+import com.sa.elecciones.shared.security.errors.InvalidTokenException;
+import com.sa.elecciones.users.application.exception.EmailAlreadyExistsException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.validation.FieldError;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+  private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+  @ExceptionHandler(InvalidUserException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidUser(
+      InvalidUserException exception, HttpServletRequest request) {
+    return respond(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(InvalidTokenException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidToken(HttpServletRequest request) {
+    return respond(HttpStatus.UNAUTHORIZED, "Token is invalid or expired", request);
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ProblemDetail> handleAccessDenied(HttpServletRequest request) {
+    return respond(HttpStatus.FORBIDDEN, "Access denied", request);
+  }
+
+  @ExceptionHandler({ConflictException.class, EmailAlreadyExistsException.class})
+  public ResponseEntity<ProblemDetail> handleConflict(
+      RuntimeException exception, HttpServletRequest request) {
+    return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ProblemDetail> handleValidation(
+      MethodArgumentNotValidException exception, HttpServletRequest request) {
+    Map<String, String> errors = new LinkedHashMap<>();
+    for (FieldError fieldError : exception.getBindingResult().getFieldErrors()) {
+      String message = fieldError.getDefaultMessage();
+      errors.putIfAbsent(fieldError.getField(), message == null ? "Invalid value" : message);
+    }
+
+    ProblemDetail problem = createProblem(
+        HttpStatus.BAD_REQUEST, "Request validation failed", request);
+    problem.setProperty("errors", errors);
+    return ResponseEntity.badRequest().body(problem);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ProblemDetail> handleUnreadableRequest(HttpServletRequest request) {
+    return respond(HttpStatus.BAD_REQUEST, "Request body is missing or malformed", request);
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalArgument(
+      IllegalArgumentException exception, HttpServletRequest request) {
+    return respond(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<ProblemDetail> handleUnexpected(
+      Exception exception, HttpServletRequest request) {
+    LOGGER.error("Unhandled exception while processing {}", request.getRequestURI(), exception);
+    return respond(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request);
+  }
+
+  private ResponseEntity<ProblemDetail> respond(
+      HttpStatus status, String detail, HttpServletRequest request) {
+    return ResponseEntity.status(status).body(createProblem(status, detail, request));
+  }
+
+  private ProblemDetail createProblem(
+      HttpStatus status, String detail, HttpServletRequest request) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(status.getReasonPhrase());
+    problem.setInstance(URI.create(request.getRequestURI()));
+    return problem;
+  }
+}

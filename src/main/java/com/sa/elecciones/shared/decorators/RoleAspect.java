@@ -6,6 +6,7 @@ import java.util.List;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -46,7 +47,7 @@ public class RoleAspect {
         boolean hasRole = userRoles.stream().anyMatch(requiredRoles::contains);
 
         if (!hasRole) {
-            throw new InvalidUserException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
 
         return joinPoint.proceed();

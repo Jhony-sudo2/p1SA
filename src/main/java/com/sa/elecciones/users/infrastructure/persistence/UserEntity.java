@@ -3,11 +3,9 @@ package com.sa.elecciones.users.infrastructure.persistence;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
-
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -20,53 +18,62 @@ import lombok.NoArgsConstructor;
 @Table(name = "users")
 @Data
 @NoArgsConstructor
-public class UserEntity implements UserDetails{
-    @Id
-    @GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
-    private Long id;
-    @Column(unique = true, nullable = false)
-    private String cui;
-    @Column(nullable = false)
-    private String name;
-    @Column(nullable = false)
-    private String lastName;
-    @Column(unique = true, nullable = false)
-    private String email;
-    @Column(nullable = false)
-    private String password;
-    @Column(nullable = false)
-    private LocalDateTime createdAt;
-    @Column(nullable = false)
-    private boolean isActive;
-    private Role role;
-    
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.toString()));
-    }
+public class UserEntity implements UserDetails {
+  @Id
+  @GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
+  private Long id;
 
-    @Override
-    public String getUsername() {
-        return email;
-    }
+  @Column(unique = true, nullable = false)
+  private String cui;
 
-    @Override
-    public boolean isAccountNonExpired() {
-        return true;
-    }
+  @Column(nullable = false)
+  private String name;
 
-    @Override
-    public boolean isAccountNonLocked() {
-        return true;
-    }
+  @Column(nullable = false)
+  private String lastName;
 
-    @Override
-    public boolean isCredentialsNonExpired() {
-        return true;
-    }
+  @Column(unique = true, nullable = false)
+  private String email;
 
-    @Override
-    public boolean isEnabled() {
-        return isActive;
-    }
+  @Column(nullable = false)
+  private String password;
+
+  @Column(nullable = false)
+  private LocalDateTime createdAt;
+
+  @Column(nullable = false)
+  private boolean isActive;
+
+  private Role role;
+
+  @Override
+  public Collection<? extends GrantedAuthority> getAuthorities() {
+    Role effectiveRole = role == null ? Role.USER : role;
+    return List.of(new SimpleGrantedAuthority("ROLE_" + effectiveRole));
+  }
+
+  @Override
+  public String getUsername() {
+    return email;
+  }
+
+  @Override
+  public boolean isAccountNonExpired() {
+    return true;
+  }
+
+  @Override
+  public boolean isAccountNonLocked() {
+    return true;
+  }
+
+  @Override
+  public boolean isCredentialsNonExpired() {
+    return true;
+  }
+
+  @Override
+  public boolean isEnabled() {
+    return isActive;
+  }
 }
