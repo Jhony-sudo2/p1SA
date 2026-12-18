@@ -3,7 +3,7 @@ package com.sa.elecciones.integrations.renap.api;
 import java.util.List;
 import java.util.Optional;
 
-public interface RenapPort {
+public interface IRenap {
     Optional<Citizen> findCitizenByCui(String cui);
 
     List<Department> findDepartments();

@@ -10,7 +10,7 @@ import com.sa.elecciones.integrations.renap.api.Citizen;
 import com.sa.elecciones.integrations.renap.api.Department;
 import com.sa.elecciones.integrations.renap.api.IntegrationException;
 import com.sa.elecciones.integrations.renap.api.Municipality;
-import com.sa.elecciones.integrations.renap.api.RenapPort;
+import com.sa.elecciones.integrations.renap.api.IRenap;
 import com.sa.elecciones.integrations.renap.infrastructure.client.RenapCitizenHttpClient;
 import com.sa.elecciones.integrations.renap.infrastructure.client.RenapTerritoriesHttpClient;
 
@@ -20,7 +20,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Component
-public class RenapHttpAdapter implements RenapPort {
+public class RenapHttpAdapter implements IRenap {
 
     private final RenapCitizenHttpClient citizenClient;
     private final RenapTerritoriesHttpClient territoriesClient;

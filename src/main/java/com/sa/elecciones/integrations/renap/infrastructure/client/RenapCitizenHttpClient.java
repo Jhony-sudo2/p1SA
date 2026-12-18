@@ -11,7 +11,7 @@ import org.springframework.http.MediaType;
 @HttpExchange(accept = MediaType.APPLICATION_JSON_VALUE)
 public interface RenapCitizenHttpClient {
 
-    @GetExchange("/citizens/{cui}/")
+    @GetExchange("/citizens/{cui}")
     CitizenResponse findByCui(
             @PathVariable("cui") String cui
     );
