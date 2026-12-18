@@ -1,8 +1,10 @@
 spring:
   application:
     name: elecciones
+
   flyway:
     enabled: false
+
   datasource:
     url: jdbc:postgresql://localhost:5432/elecciones
     username: ${DB_USERNAME:postgres}
@@ -16,10 +18,48 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+  # ==========================================
+  # CONFIGURACIÓN OAUTH2 CLIENT - RENAP
+  # ==========================================
+  security:
+    oauth2:
+      client:
+        registration:
+          renap:
+            provider: renap
+            client-id: ${RENAP_CLIENT_ID:jhony-sudo2}
+            client-secret: ${RENAP_CLIENT_SECRET:wWFv6tI7BziBSj68AR5esr6CnQwdyjaHqlQWhoqO2ZI}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - territories:read
+              - citizens:read
+
+        provider:
+          renap:
+            token-uri: https://citizen-registry-api.leohasa.com/renap/api/oauth2/token
+
+# ==========================================
+# CONFIGURACIÓN JWT DE TU APLICACIÓN
+# ==========================================
 security:
   jwt:
-    secret-key: ${JWT_SECRET_KEY:ESTAESUNAPUEBALAALSKDJFA1231L2K3JAJSIDOEFJASLDFAJSFASJFEOIJAASDFJJUEOR384953AJFL}
-    expiration-time: 3600000  
+    secret-key: ${JWT_SECRET_KEY:estaesaklsdjfaseldkfjasslefkjasdldkfjafsldfmaseameiavmsefamssefoavsefmasoefampefasv}
+    expiration-time: 3600000
+
+# ==========================================
+# CONFIGURACIÓN DE INTEGRACIÓN RENAP
+# ==========================================
+integrations:
+  renap:
+    base-url: https://citizen-registry-api.leohasa.com/renap/api/v1
+    connect-timeout: 3s
+    read-timeout: 8s
+
+# ==========================================
+# SWAGGER
+# ==========================================
 springdoc:
   api-docs:
     path: /v3/api-docs
@@ -27,6 +67,10 @@ springdoc:
     path: /swagger-ui.html
     operations-sorter: method
     tags-sorter: alpha
+
+# ==========================================
+# SERVIDOR
+# ==========================================
 server:
   servlet:
     context-path: /api
