@@ -15,21 +15,21 @@ import java.util.List;
 public interface RenapTerritoriesHttpClient {
 
     // Listado de departamentos.
-    @GetExchange("/departments/")
+    @GetExchange("/departments")
     List<DepartamentResponse> findAllDepartments();
 
     // Consulta de un departamento.
-    @GetExchange("/departments/{code}/")
+    @GetExchange("/departments/{code}")
     DepartamentResponse findDepartmentByCode(
             @PathVariable("code") String code
     );
 
     // Listado de municipios.
-    @GetExchange("/municipalities/")
+    @GetExchange("/municipalities")
     List<MunicipalityResponse> findAllMunicipalities();
 
     // Consulta de un municipio.
-    @GetExchange("/municipalities/{code}/")
+    @GetExchange("/municipalities/{code}")
     MunicipalityResponse findMunicipalityByCode(
             @PathVariable("code") String code
     );
