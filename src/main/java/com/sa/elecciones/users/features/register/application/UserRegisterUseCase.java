@@ -1,5 +1,6 @@
 package com.sa.elecciones.users.features.register.application;
 
+import com.sa.elecciones.integrations.renap.api.Citizen;
 import com.sa.elecciones.integrations.renap.api.IRenap;
 import com.sa.elecciones.users.application.exception.CuiAlreadyExistsException;
 import com.sa.elecciones.users.application.exception.EmailAlreadyExistsException;
@@ -27,16 +28,17 @@ public class UserRegisterUseCase {
     if (userRepository.existsByEmail(command.email())) {
       throw new EmailAlreadyExistsException(command.email());
     }
-    renapService.findCitizenByCui(command.cui())
+    Citizen citizen = renapService.findCitizenByCui(command.cui())
         .orElseThrow(() -> new IllegalArgumentException("Citizen not found in RENAP"));
+    System.out.println("Citizen found: " + citizen.firstNames() + " " + citizen.lastNames());
     String encodedPassword = passwordHasher.hash(command.password());
     User user =
         new User(
             null,
             command.cui(),
             command.email(),
-            command.firstName(),
-            command.lastName(),
+            citizen.firstNames(),
+            citizen.lastNames(),
             encodedPassword);
     User savedUser = userRepository.save(user);
     return new UserRegisterResult(

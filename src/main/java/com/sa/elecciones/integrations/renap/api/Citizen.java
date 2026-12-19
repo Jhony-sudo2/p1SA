@@ -5,11 +5,11 @@ import java.time.OffsetDateTime;
 
 public record Citizen(
         String cui,
-        String names,
-        String surnames,
+        String firstNames,
+        String lastNames,
         LocalDate birthDate,
         String departmentCode,
         String municipalityCode,
         boolean enabled,
-        OffsetDateTime lastUpdatedAt
+        OffsetDateTime updatedAt
 ) {}

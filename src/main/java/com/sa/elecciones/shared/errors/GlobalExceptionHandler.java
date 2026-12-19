@@ -1,6 +1,7 @@
 package com.sa.elecciones.shared.errors;
 
 import com.sa.elecciones.shared.security.errors.InvalidTokenException;
+import com.sa.elecciones.territories.application.exception.TerritoryNotFoundException;
 import com.sa.elecciones.users.application.exception.EmailAlreadyExistsException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -13,10 +14,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.validation.FieldError;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -38,6 +39,12 @@ public class GlobalExceptionHandler {
     return respond(HttpStatus.FORBIDDEN, "Access denied", request);
   }
 
+  @ExceptionHandler(TerritoryNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleTerritoryNotFound(
+      TerritoryNotFoundException exception, HttpServletRequest request) {
+    return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+  }
+
   @ExceptionHandler({ConflictException.class, EmailAlreadyExistsException.class})
   public ResponseEntity<ProblemDetail> handleConflict(
       RuntimeException exception, HttpServletRequest request) {
@@ -53,8 +60,8 @@ public class GlobalExceptionHandler {
       errors.putIfAbsent(fieldError.getField(), message == null ? "Invalid value" : message);
     }
 
-    ProblemDetail problem = createProblem(
-        HttpStatus.BAD_REQUEST, "Request validation failed", request);
+    ProblemDetail problem =
+        createProblem(HttpStatus.BAD_REQUEST, "Request validation failed", request);
     problem.setProperty("errors", errors);
     return ResponseEntity.badRequest().body(problem);
   }

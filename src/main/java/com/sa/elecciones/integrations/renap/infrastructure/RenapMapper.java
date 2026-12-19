@@ -18,13 +18,13 @@ public class RenapMapper {
 
         return new Citizen(
                 response.cui(),
-                response.names(),
-                response.surnames(),
+                response.firstNames(),
+                response.lastNames(),
                 response.birthDate(),
                 response.departmentCode(),
                 response.municipalityCode(),
                 Boolean.TRUE.equals(response.enabled()),
-                response.lastUpdatedAt()
+                response.updatedAt()
         );
     }
 

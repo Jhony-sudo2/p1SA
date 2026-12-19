@@ -8,9 +8,7 @@ public class Mapper {
         return new UserRegisterCommand(
             request.cui(),
             request.email(),
-            request.password(),
-            request.firstName(),
-            request.lastName()
+            request.password()
         );
     }
     public static UserRegisterResponse toResponse(UserRegisterResult user) {

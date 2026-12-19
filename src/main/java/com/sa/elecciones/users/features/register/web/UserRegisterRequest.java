@@ -8,11 +8,7 @@ public record UserRegisterRequest(
     @NotBlank(message = "Email is required")
     String email,
     @NotBlank(message = "Password is required")
-    String password,
-    @NotBlank(message = "First name is required")
-    String firstName,
-    @NotBlank(message = "Last name is required")
-    String lastName
+    String password
 ) {
     
 }
