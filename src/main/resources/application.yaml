@@ -26,6 +26,19 @@ spring:
       max-file-size: 5MB
       max-request-size: 12MB
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: "" # Gmail sender address
+    password: "" # Gmail app password
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
   # ==========================================
   # CONFIGURACIÓN OAUTH2 CLIENT - RENAP
   # ==========================================

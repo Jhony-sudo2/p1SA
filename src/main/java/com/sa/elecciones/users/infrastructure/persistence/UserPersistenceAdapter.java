@@ -46,4 +46,9 @@ public class UserPersistenceAdapter implements IUserRepository,IGerProfileReposi
   public boolean existsById(Long id) {
     return userRepository.existsById(id);
   }
+
+  @Override
+  public Optional<String> findEmailById(Long id) {
+    return userRepository.findById(id).map(UserEntity::getEmail);
+  }
 }
