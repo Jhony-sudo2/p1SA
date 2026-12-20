@@ -2,6 +2,7 @@ package com.sa.elecciones.shared.errors;
 
 import com.sa.elecciones.shared.security.errors.InvalidTokenException;
 import com.sa.elecciones.territories.application.exception.TerritoryNotFoundException;
+import com.sa.elecciones.users.application.exception.CuiDisabledException;
 import com.sa.elecciones.users.application.exception.EmailAlreadyExistsException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -43,6 +44,12 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ProblemDetail> handleTerritoryNotFound(
       TerritoryNotFoundException exception, HttpServletRequest request) {
     return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(CuiDisabledException.class)
+  public ResponseEntity<ProblemDetail> handleCuiDisabled(
+      CuiDisabledException exception, HttpServletRequest request) {
+    return respond(HttpStatus.FORBIDDEN, exception.getMessage(), request);
   }
 
   @ExceptionHandler({ConflictException.class, EmailAlreadyExistsException.class})

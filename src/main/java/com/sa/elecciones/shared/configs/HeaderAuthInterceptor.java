@@ -20,11 +20,11 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
     String path = request.getRequestURI();
-    if (isPublic(path, request.getMethod())) {
+    String authHeader = request.getHeader("Authorization");
+    if (isPublic(path, request.getMethod())
+        && (authHeader == null || !authHeader.startsWith("Bearer "))) {
       return true;
     }
-
-    String authHeader = request.getHeader("Authorization");
     if (authHeader == null || !authHeader.startsWith("Bearer ")) {
       return unauthorized(response);
     }
@@ -53,8 +53,12 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
     return "/v1/login".equals(path) || path.startsWith("/api/v1/auth")
         || (path.startsWith("/api/v1/document-types") && "GET".equals(method))
         || path.startsWith("/api/v3/api-docs")
+        || path.startsWith("/api/swagger-ui")
+        || "/api/swagger-ui.html".equals(path)
+        || path.startsWith("/api/webjars")
         || path.startsWith("/api/v1/login")
-        || path.startsWith("/api/v1/users") && "POST".equals(method);
+        || path.startsWith("/api/v1/users") && "POST".equals(method)
+        || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/catalog");
   }
 
   private boolean unauthorized(HttpServletResponse response) {

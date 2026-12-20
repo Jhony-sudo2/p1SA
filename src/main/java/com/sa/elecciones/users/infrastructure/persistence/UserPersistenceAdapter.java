@@ -1,12 +1,15 @@
 package com.sa.elecciones.users.infrastructure.persistence;
 
+import com.sa.elecciones.users.application.api.IUserLookUp;
 import com.sa.elecciones.users.application.port.out.IUserRepository;
 import com.sa.elecciones.users.domain.User;
+import com.sa.elecciones.users.features.getprofile.application.port.out.IGerProfileRepository;
+
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class UserPersistenceAdapter implements IUserRepository {
+public class UserPersistenceAdapter implements IUserRepository,IGerProfileRepository,IUserLookUp {
   private final UserRepository userRepository;
 
   public UserPersistenceAdapter(UserRepository userRepository) {
@@ -18,10 +21,6 @@ public class UserPersistenceAdapter implements IUserRepository {
     return UserMapper.toDomain(userRepository.save(UserMapper.toEntity(user)));
   }
 
-  @Override
-  public Optional<User> findById(String id) {
-    return userRepository.findById(Long.valueOf(id)).map(UserMapper::toDomain);
-  }
 
   @Override
   public Optional<User> findByCui(String cui) {
@@ -36,5 +35,15 @@ public class UserPersistenceAdapter implements IUserRepository {
   @Override
   public boolean existsByEmail(String email) {
     return userRepository.existsByEmail(email);
+  }
+
+  @Override
+  public User getProfile(Long userId) {
+    return userRepository.findById(userId).map(UserMapper::toDomain).orElseThrow(() -> new RuntimeException("User not found"));
+  }
+
+  @Override
+  public boolean existsById(Long id) {
+    return userRepository.existsById(id);
   }
 }
