@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.sa.elecciones.shared.errors.InvalidUserException;
 import com.sa.elecciones.users.features.getprofile.application.GetProfielUseCase;
-import com.sa.elecciones.users.features.getprofile.application.GetProfileQuery;
 import com.sa.elecciones.users.features.getprofile.application.ProfileResult;
 
 @RestController
