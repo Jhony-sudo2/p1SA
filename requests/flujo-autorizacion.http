@@ -1,0 +1,36 @@
+@baseUrl = http://localhost:8080/api
+@adminCui = REPLACE_WITH_INITIAL_ADMIN_CUI
+@adminPassword = REPLACE_WITH_INITIAL_ADMIN_PASSWORD
+@citizenCui = REPLACE_WITH_REGISTERED_CITIZEN_CUI
+@citizenPassword = REPLACE_WITH_CITIZEN_PASSWORD
+@adminToken = REPLACE_WITH_ADMIN_TOKEN_FROM_LOGIN
+@citizenToken = REPLACE_WITH_CITIZEN_TOKEN_FROM_LOGIN
+
+### 1. Obtener token de administrador; copiar el campo token a @adminToken
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 2. Obtener token de ciudadano; copiar el campo token a @citizenToken
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 3. Acceso válido como administrador: se espera HTTP 200
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 4. Sin token: se espera HTTP 401
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+
+### 5. Token válido sin permiso administrativo: se espera HTTP 403
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{citizenToken}}

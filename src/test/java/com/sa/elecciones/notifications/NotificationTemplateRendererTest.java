@@ -34,6 +34,22 @@ class NotificationTemplateRendererTest {
   }
 
   @Test
+  void rendersElectoralRegistrationConfirmationWithoutVoteInformation() {
+    NotificationRequest request = new NotificationRequest(42L, "ELECTORAL_REGISTRATION_CONFIRMED",
+        Map.of("registrationId", "11", "electionId", "7", "municipalityCode", "101",
+            "pollingStationCode", "CENTRO-01", "electoralTableCode", "MESA-02",
+            "registeredAt", "2027-03-15T00:00-06:00"));
+
+    NotificationContent content = NotificationTemplateRenderer.render(request);
+
+    assertEquals("Confirmación de empadronamiento electoral", content.subject());
+    assertEquals("Tu empadronamiento para la elección 7 fue confirmado."
+        + System.lineSeparator() + "Centro: CENTRO-01"
+        + System.lineSeparator() + "Mesa: MESA-02"
+        + System.lineSeparator() + "Fecha de asignación: 2027-03-15T00:00-06:00", content.body());
+  }
+
+  @Test
   void rejectsUnsupportedTemplate() {
     NotificationRequest request = new NotificationRequest(42L, "UNKNOWN", Map.of());
 

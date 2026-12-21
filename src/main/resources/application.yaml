@@ -8,14 +8,14 @@ spring:
     baseline-version: 1
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/elecciones
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/elecciones}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:root}
+    password: ${DB_PASSWORD:}
 
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
     open-in-view: false
     properties:
       hibernate:
@@ -29,8 +29,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: "" # Gmail sender address
-    password: "" # Gmail app password
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
     properties:
       "[mail.smtp.auth]": true
       "[mail.smtp.starttls.enable]": true
@@ -48,8 +48,8 @@ spring:
         registration:
           renap:
             provider: renap
-            client-id: ${RENAP_CLIENT_ID:jhony-sudo2}
-            client-secret: ${RENAP_CLIENT_SECRET:wWFv6tI7BziBSj68AR5esr6CnQwdyjaHqlQWhoqO2ZI}
+            client-id: ${RENAP_CLIENT_ID:}
+            client-secret: ${RENAP_CLIENT_SECRET:}
             client-authentication-method: client_secret_basic
             authorization-grant-type: client_credentials
             scope:
@@ -65,7 +65,7 @@ spring:
 # ==========================================
 security:
   jwt:
-    secret-key: ${JWT_SECRET_KEY:estaesaklsdjfaseldkfjasslefkjasdldkfjafsldfmaseameiavmsefamssefoavsefmasoefampefasv}
+    secret-key: ${JWT_SECRET_KEY:}
     expiration-time: 3600000
 
 # ==========================================
@@ -96,5 +96,38 @@ server:
     context-path: /api
 
 storage:
+  provider: ${STORAGE_PROVIDER:minio}
   local:
     directory: ${STORAGE_DIRECTORY:./uploads}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ROOT_USER:}
+    secret-key: ${MINIO_ROOT_PASSWORD:}
+    public-bucket: ${MINIO_PUBLIC_BUCKET:elecciones-public}
+    private-bucket: ${MINIO_PRIVATE_BUCKET:elecciones-private}
+
+app:
+  bootstrap:
+    enabled: ${INITIAL_USERS_ENABLED:false}
+    users:
+      - role: ADMIN
+        cui: ${INITIAL_ADMIN_CUI:}
+        email: ${INITIAL_ADMIN_EMAIL:}
+        password: ${INITIAL_ADMIN_PASSWORD:}
+        name: ${INITIAL_ADMIN_NAME:}
+        last-name: ${INITIAL_ADMIN_LAST_NAME:}
+        birth-date: ${INITIAL_ADMIN_BIRTH_DATE:}
+      - role: REVIEWER
+        cui: ${INITIAL_REVIEWER_1_CUI:}
+        email: ${INITIAL_REVIEWER_1_EMAIL:}
+        password: ${INITIAL_REVIEWER_1_PASSWORD:}
+        name: ${INITIAL_REVIEWER_1_NAME:}
+        last-name: ${INITIAL_REVIEWER_1_LAST_NAME:}
+        birth-date: ${INITIAL_REVIEWER_1_BIRTH_DATE:}
+      - role: REVIEWER
+        cui: ${INITIAL_REVIEWER_2_CUI:}
+        email: ${INITIAL_REVIEWER_2_EMAIL:}
+        password: ${INITIAL_REVIEWER_2_PASSWORD:}
+        name: ${INITIAL_REVIEWER_2_NAME:}
+        last-name: ${INITIAL_REVIEWER_2_LAST_NAME:}
+        birth-date: ${INITIAL_REVIEWER_2_BIRTH_DATE:}

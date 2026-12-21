@@ -1,6 +1,9 @@
 package com.sa.elecciones.elections.infrastructure.storage;
 
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
+import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
+import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
+import com.sa.elecciones.elections.application.model.StoredFileData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import java.io.IOException;
@@ -12,9 +15,11 @@ import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "storage", name = "provider", havingValue = "local")
 public class LocalFileStorageAdapter implements IFileStorage {
   private final Path rootDirectory;
   private final Path privateDirectory;
@@ -71,7 +76,7 @@ public class LocalFileStorageAdapter implements IFileStorage {
       return;
     }
     if (!Files.isRegularFile(privatePath)) {
-      throw new FileStorageUnavailableException("Stored file was not found: " + fileId);
+      throw new StoredFileNotFoundException(fileId);
     }
     try {
       Files.createDirectories(publicPath.getParent());
@@ -82,6 +87,40 @@ public class LocalFileStorageAdapter implements IFileStorage {
       }
     } catch (IOException exception) {
       throw new FileStorageUnavailableException("Could not publish file on the local server", exception);
+    }
+  }
+
+  @Override
+  public StoredFileData read(String fileId) {
+    Path publicPath = resolve(publicDirectory, fileId);
+    Path privatePath = resolve(privateDirectory, fileId);
+    if (Files.isRegularFile(publicPath)) {
+      return readFile(publicPath, fileId);
+    }
+    if (Files.isRegularFile(privatePath)) {
+      return readFile(privatePath, fileId);
+    }
+    throw new StoredFileNotFoundException(fileId);
+  }
+
+  @Override
+  public StoredFileData readPublic(String fileId) {
+    Path publicPath = resolve(publicDirectory, fileId);
+    if (!Files.isRegularFile(publicPath)) {
+      throw new StoredFileNotFoundException(fileId);
+    }
+    return readFile(publicPath, fileId);
+  }
+
+  private StoredFileData readFile(Path filePath, String fileId) {
+    try {
+      String contentType = Files.probeContentType(filePath);
+      if (contentType == null || contentType.isBlank()) {
+        contentType = "application/octet-stream";
+      }
+      return new StoredFileData(filePath.getFileName().toString(), contentType, Files.readAllBytes(filePath));
+    } catch (IOException exception) {
+      throw new FileStorageUnavailableException("Could not read file from local storage: " + fileId, exception);
     }
   }
 

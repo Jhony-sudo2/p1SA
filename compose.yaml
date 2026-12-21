@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: elecciones
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  object-storage:
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - object-storage-data:/data
+
+  app:
+    build: .
+    image: elecciones-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      object-storage:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/elecciones
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      RENAP_CLIENT_ID: ${RENAP_CLIENT_ID:-}
+      RENAP_CLIENT_SECRET: ${RENAP_CLIENT_SECRET:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-minio}
+      STORAGE_DIRECTORY: ${STORAGE_DIRECTORY:-./uploads}
+      MINIO_ENDPOINT: http://object-storage:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+      MINIO_PUBLIC_BUCKET: ${MINIO_PUBLIC_BUCKET:-elecciones-public}
+      MINIO_PRIVATE_BUCKET: ${MINIO_PRIVATE_BUCKET:-elecciones-private}
+      INITIAL_USERS_ENABLED: ${INITIAL_USERS_ENABLED:-false}
+      INITIAL_ADMIN_CUI: ${INITIAL_ADMIN_CUI:-}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME:-}
+      INITIAL_ADMIN_LAST_NAME: ${INITIAL_ADMIN_LAST_NAME:-}
+      INITIAL_ADMIN_BIRTH_DATE: ${INITIAL_ADMIN_BIRTH_DATE:-}
+      INITIAL_REVIEWER_1_CUI: ${INITIAL_REVIEWER_1_CUI:-}
+      INITIAL_REVIEWER_1_EMAIL: ${INITIAL_REVIEWER_1_EMAIL:-}
+      INITIAL_REVIEWER_1_PASSWORD: ${INITIAL_REVIEWER_1_PASSWORD:-}
+      INITIAL_REVIEWER_1_NAME: ${INITIAL_REVIEWER_1_NAME:-}
+      INITIAL_REVIEWER_1_LAST_NAME: ${INITIAL_REVIEWER_1_LAST_NAME:-}
+      INITIAL_REVIEWER_1_BIRTH_DATE: ${INITIAL_REVIEWER_1_BIRTH_DATE:-}
+      INITIAL_REVIEWER_2_CUI: ${INITIAL_REVIEWER_2_CUI:-}
+      INITIAL_REVIEWER_2_EMAIL: ${INITIAL_REVIEWER_2_EMAIL:-}
+      INITIAL_REVIEWER_2_PASSWORD: ${INITIAL_REVIEWER_2_PASSWORD:-}
+      INITIAL_REVIEWER_2_NAME: ${INITIAL_REVIEWER_2_NAME:-}
+      INITIAL_REVIEWER_2_LAST_NAME: ${INITIAL_REVIEWER_2_LAST_NAME:-}
+      INITIAL_REVIEWER_2_BIRTH_DATE: ${INITIAL_REVIEWER_2_BIRTH_DATE:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - local-file-data:/app/uploads
+
+volumes:
+  postgres-data:
+  object-storage-data:
+  local-file-data:

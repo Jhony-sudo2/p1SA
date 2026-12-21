@@ -26,16 +26,16 @@ public class UserEntity implements UserDetails {
   @GeneratedValue(strategy = jakarta.persistence.GenerationType.IDENTITY)
   private Long id;
 
-  @Column(unique = true, nullable = false)
+  @Column(unique = true, nullable = false, length = 20)
   private String cui;
 
-  @Column(nullable = false)
+  @Column(nullable = false, length = 150)
   private String name;
 
-  @Column(nullable = false)
+  @Column(nullable = false, length = 150)
   private String lastName;
 
-  @Column(unique = true, nullable = false)
+  @Column(unique = true, nullable = false, length = 254)
   private String email;
 
   @Column(nullable = false)

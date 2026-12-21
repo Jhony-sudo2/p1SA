@@ -15,9 +15,10 @@ final class UserMapper {
     userEntity.setPassword(user.password());
     userEntity.setName(user.name());
     userEntity.setLastName(user.lastName());
+    userEntity.setBirthDate(user.birthDate());
     userEntity.setCreatedAt(LocalDateTime.now());
     userEntity.setActive(true);
-    userEntity.setRole(Role.USER);
+    userEntity.setRole(Role.valueOf(user.role().name()));
     return userEntity;
   }
 
@@ -29,7 +30,8 @@ final class UserMapper {
         userEntity.getName(),
         userEntity.getLastName(),
         userEntity.getPassword(),
-        userEntity.getBirthDate());
+        userEntity.getBirthDate(),
+        com.sa.elecciones.users.domain.UserRole.valueOf(userEntity.getRole().name()));
   }
 
   static UserModel toModel(UserEntity userEntity) {
