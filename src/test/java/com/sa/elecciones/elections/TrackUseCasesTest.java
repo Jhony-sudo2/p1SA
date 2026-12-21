@@ -9,12 +9,13 @@ import com.sa.elecciones.elections.application.model.PartyTrackingData;
 import com.sa.elecciones.elections.application.model.ReviewHistoryData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
-import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.features.trackcandidacy.application.TrackCandidacyResult;
 import com.sa.elecciones.elections.features.trackcandidacy.application.TrackCandidacyUseCase;
+import com.sa.elecciones.elections.features.trackcandidacy.application.port.out.ITrackCandidacyRepository;
 import com.sa.elecciones.elections.features.trackparty.application.TrackPartyResult;
 import com.sa.elecciones.elections.features.trackparty.application.TrackPartyUseCase;
+import com.sa.elecciones.elections.features.trackparty.application.port.out.ITrackPartyRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +27,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class TrackUseCasesTest {
   @Mock private IPartyRepository partyRepository;
   @Mock private ICandidacyRepository candidacyRepository;
-  @Mock private IReviewHistoryRepository historyRepository;
+  @Mock private ITrackPartyRepository trackPartyRepository;
+  @Mock private ITrackCandidacyRepository trackCandidacyRepository;
 
   @InjectMocks
   private TrackPartyUseCase trackPartyUseCase;
@@ -39,7 +41,7 @@ class TrackUseCasesTest {
     ReviewHistoryData history = new ReviewHistoryData(50L, 10L, null, PoliticalState.PENDIENTE,
         PoliticalState.APROBADO, null, 99L, EVALUATION_DATE);
     when(partyRepository.findPartiesByOwner(7L)).thenReturn(List.of(party(PoliticalState.APROBADO)));
-    when(historyRepository.findReviewHistoryByPartyId(10L)).thenReturn(List.of(history));
+    when(trackPartyRepository.findReviewHistoryByPartyId(10L)).thenReturn(List.of(history));
 
     TrackPartyResult result = trackPartyUseCase.execute(7L);
 
@@ -55,7 +57,7 @@ class TrackUseCasesTest {
         PoliticalState.OBSERVADO, "Missing document", 99L, EVALUATION_DATE);
     when(candidacyRepository.findCandidaciesByOwner(7L))
         .thenReturn(List.of(candidacy(PoliticalState.OBSERVADO)));
-    when(historyRepository.findReviewHistoryByCandidacyId(20L)).thenReturn(List.of(history));
+    when(trackCandidacyRepository.findReviewHistoryByCandidacyId(20L)).thenReturn(List.of(history));
 
     TrackCandidacyResult result = trackCandidacyUseCase.execute(7L);
 

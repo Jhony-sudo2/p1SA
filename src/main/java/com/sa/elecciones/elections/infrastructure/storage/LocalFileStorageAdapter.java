@@ -2,10 +2,10 @@ package com.sa.elecciones.elections.infrastructure.storage;
 
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
 import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
-import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
 import com.sa.elecciones.elections.application.model.StoredFileData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
+import com.sa.elecciones.elections.features.downloadfile.application.port.out.IDownloadFileStorage;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ConditionalOnProperty(prefix = "storage", name = "provider", havingValue = "local")
-public class LocalFileStorageAdapter implements IFileStorage {
+public class LocalFileStorageAdapter implements IFileStorage, IDownloadFileStorage {
   private final Path rootDirectory;
   private final Path privateDirectory;
   private final Path publicDirectory;

@@ -14,6 +14,7 @@ import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.createelection.application.CreateElectionCommand;
 import com.sa.elecciones.elections.features.createelection.application.CreateElectionUseCase;
+import com.sa.elecciones.elections.features.createelection.application.port.out.ICreateElectionRepository;
 import com.sa.elecciones.elections.features.updatecalendar.application.UpdateCalendarCommand;
 import com.sa.elecciones.elections.features.updatecalendar.application.UpdateElectionCalendarUseCase;
 import java.util.Optional;
@@ -29,6 +30,9 @@ class ElectionCalendarUseCaseTest {
   @Mock
   private IElectionRepository electionRepository;
 
+  @Mock
+  private ICreateElectionRepository createElectionRepository;
+
   @InjectMocks
   private CreateElectionUseCase createElectionUseCase;
 
@@ -37,8 +41,8 @@ class ElectionCalendarUseCaseTest {
 
   @Test
   void createStoresTheCalendarAndTimestampFromTheRequest() {
-    when(electionRepository.existsElectionByCode(ELECTION_CODE)).thenReturn(false);
-    when(electionRepository.existsUnpublishedElection()).thenReturn(false);
+    when(createElectionRepository.existsElectionByCode(ELECTION_CODE)).thenReturn(false);
+    when(createElectionRepository.existsUnpublishedElection()).thenReturn(false);
     when(electionRepository.saveElection(any(ElectionData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
     CreateElectionCommand command = new CreateElectionCommand(" ELEC-2027 ", " Elecciones 2027 ",
@@ -64,7 +68,7 @@ class ElectionCalendarUseCaseTest {
     assertThrows(IllegalArgumentException.class, () -> createElectionUseCase.execute(command));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
-    verify(electionRepository, never()).existsElectionByCode(any());
+    verify(createElectionRepository, never()).existsElectionByCode(any());
   }
 
   @Test

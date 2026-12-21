@@ -3,8 +3,8 @@ package com.sa.elecciones.elections.features.downloadfile.application;
 import com.sa.elecciones.elections.application.exception.ElectionForbiddenException;
 import com.sa.elecciones.elections.application.model.StoredFileData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
+import com.sa.elecciones.elections.features.downloadfile.application.port.out.IDownloadFileStorage;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -13,12 +13,12 @@ public class DownloadFileUseCase {
   private static final String ROLE_ADMIN = "ROLE_ADMIN";
   private static final String ROLE_REVIEWER = "ROLE_REVIEWER";
 
-  private final IFileStorage fileStorage;
+  private final IDownloadFileStorage fileStorage;
   private final IPartyRepository partyRepository;
   private final ICandidacyRepository candidacyRepository;
 
   public DownloadFileUseCase(
-      IFileStorage fileStorage,
+      IDownloadFileStorage fileStorage,
       IPartyRepository partyRepository,
       ICandidacyRepository candidacyRepository) {
     this.fileStorage = fileStorage;

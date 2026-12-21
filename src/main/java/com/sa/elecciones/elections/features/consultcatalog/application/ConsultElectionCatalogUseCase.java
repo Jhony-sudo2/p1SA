@@ -5,11 +5,10 @@ import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.elections.application.model.ElectionCatalogData;
 import com.sa.elecciones.elections.application.model.PageData;
 import com.sa.elecciones.elections.application.model.PartyData;
-import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.features.consultcatalog.application.port.out.IConsultElectionCatalogRepository;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -18,14 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ConsultElectionCatalogUseCase {
   private final IElectionRepository electionRepository;
-  private final IPartyRepository partyRepository;
-  private final ICandidacyRepository candidacyRepository;
+  private final IConsultElectionCatalogRepository catalogRepository;
 
   public ConsultElectionCatalogUseCase(IElectionRepository electionRepository,
-      IPartyRepository partyRepository, ICandidacyRepository candidacyRepository) {
+      IConsultElectionCatalogRepository catalogRepository) {
     this.electionRepository = electionRepository;
-    this.partyRepository = partyRepository;
-    this.candidacyRepository = candidacyRepository;
+    this.catalogRepository = catalogRepository;
   }
 
   @Transactional(readOnly = true)
@@ -39,12 +36,12 @@ public class ConsultElectionCatalogUseCase {
     PublicOffice office = query.office() == null || query.office().isBlank()
         ? null : PublicOffice.valueOf(query.office().trim().toUpperCase(Locale.ROOT));
     boolean privileged = query.roles().contains("ROLE_ADMIN") || query.roles().contains("ROLE_REVIEWER");
-    List<PartyData> parties = partyRepository.findPartiesByElectionCode(query.electionCode()).stream()
+    List<PartyData> parties = catalogRepository.findPartiesByElectionCode(query.electionCode()).stream()
         .filter(party -> privileged || party.state() == PoliticalState.APROBADO
             || query.userId() != null && party.createdByUserId().equals(query.userId()))
         .filter(party -> state == null || party.state() == state)
         .toList();
-    List<CandidacyData> candidacies = candidacyRepository.findCandidaciesByElectionCode(query.electionCode()).stream()
+    List<CandidacyData> candidacies = catalogRepository.findCandidaciesByElectionCode(query.electionCode()).stream()
         .filter(candidacy -> privileged || candidacy.state() == PoliticalState.APROBADO
             || query.userId() != null && candidacy.createdByUserId().equals(query.userId()))
         .filter(candidacy -> state == null || candidacy.state() == state)

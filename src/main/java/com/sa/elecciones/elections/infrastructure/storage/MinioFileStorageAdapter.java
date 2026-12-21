@@ -5,6 +5,7 @@ import com.sa.elecciones.elections.application.exception.StoredFileNotFoundExcep
 import com.sa.elecciones.elections.application.model.StoredFileData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
+import com.sa.elecciones.elections.features.downloadfile.application.port.out.IDownloadFileStorage;
 import io.minio.BucketExistsArgs;
 import io.minio.CopyObjectArgs;
 import io.minio.CopySource;
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ConditionalOnProperty(prefix = "storage", name = "provider", havingValue = "minio", matchIfMissing = true)
-public class MinioFileStorageAdapter implements IFileStorage {
+public class MinioFileStorageAdapter implements IFileStorage, IDownloadFileStorage {
   private final MinioClient minioClient;
   private final String publicBucket;
   private final String privateBucket;

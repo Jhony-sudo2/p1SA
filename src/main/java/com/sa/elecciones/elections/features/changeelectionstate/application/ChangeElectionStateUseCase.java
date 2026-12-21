@@ -5,12 +5,10 @@ import com.sa.elecciones.elections.application.exception.ElectionNotFoundExcepti
 import com.sa.elecciones.elections.application.model.ElectionChangeData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IChangeElectionStateRepository;
 import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IElectionResultsPort;
 import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
@@ -19,24 +17,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChangeElectionStateUseCase {
   private final IElectionRepository electionRepository;
-  private final IElectionChangeRepository changeRepository;
-  private final ICandidacyRepository candidacyRepository;
-  private final IPollingStationRepository stationRepository;
+  private final IChangeElectionStateRepository changeRepository;
   private final IElectionResultsPort resultsPort;
 
   public ChangeElectionStateUseCase(IElectionRepository electionRepository,
-      IElectionChangeRepository changeRepository, ICandidacyRepository candidacyRepository,
-      IPollingStationRepository stationRepository, IElectionResultsPort resultsPort) {
+      IChangeElectionStateRepository changeRepository, IElectionResultsPort resultsPort) {
     this.electionRepository = electionRepository;
     this.changeRepository = changeRepository;
-    this.candidacyRepository = candidacyRepository;
-    this.stationRepository = stationRepository;
     this.resultsPort = resultsPort;
   }
 
   @Transactional
   public ChangeElectionStateResult execute(ChangeElectionStateCommand command) {
-    ElectionData current = electionRepository.findElectionByCodeForUpdate(command.electionCode())
+    ElectionData current = changeRepository.findElectionByCodeForUpdate(command.electionCode())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
     ElectionState next = nextState(current.state());
     OffsetDateTime evaluationDate = command.evaluationDate();
@@ -46,13 +39,13 @@ public class ChangeElectionStateUseCase {
     if (current.state() == ElectionState.CONFIGURACION) {
       require(!evaluationDate.isBefore(current.voterRegistrationDeadline()),
           "Voter registration deadline has not passed");
-      require(candidacyRepository.hasApprovedPresidency(current.id()),
+      require(changeRepository.hasApprovedPresidency(current.id()),
           "At least one approved presidential candidacy is required");
-      require(stationRepository.hasAnyStation(current.id()), "At least one polling station is required");
-      require(stationRepository.everyStationHasTable(current.id()),
+      require(changeRepository.hasAnyStation(current.id()), "At least one polling station is required");
+      require(changeRepository.everyStationHasTable(current.id()),
           "Every polling station must have at least one electoral table");
-      for (PollingStationData station : stationRepository.findStationsByElectionId(current.id())) {
-        require(candidacyRepository.hasApprovedOffice(current.id(), PublicOffice.ALCALDIA,
+      for (PollingStationData station : changeRepository.findStationsByElectionId(current.id())) {
+        require(changeRepository.hasApprovedOffice(current.id(), PublicOffice.ALCALDIA,
                 station.municipalityCode()),
             "An approved mayoral candidacy is required for municipality "
                 + station.municipalityCode());

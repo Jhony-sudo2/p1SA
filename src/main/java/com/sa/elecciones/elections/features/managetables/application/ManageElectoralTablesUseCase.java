@@ -5,10 +5,10 @@ import com.sa.elecciones.elections.application.exception.ElectionNotFoundExcepti
 import com.sa.elecciones.elections.application.model.ElectoralTableData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.application.port.out.IElectoralTableRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
+import com.sa.elecciones.elections.features.managetables.application.port.out.IManageElectoralTablesRepository;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -18,10 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ManageElectoralTablesUseCase {
   private final IElectionRepository electionRepository;
   private final IPollingStationRepository stationRepository;
-  private final IElectoralTableRepository tableRepository;
+  private final IManageElectoralTablesRepository tableRepository;
 
   public ManageElectoralTablesUseCase(IElectionRepository electionRepository,
-      IPollingStationRepository stationRepository, IElectoralTableRepository tableRepository) {
+      IPollingStationRepository stationRepository, IManageElectoralTablesRepository tableRepository) {
     this.electionRepository = electionRepository;
     this.stationRepository = stationRepository;
     this.tableRepository = tableRepository;

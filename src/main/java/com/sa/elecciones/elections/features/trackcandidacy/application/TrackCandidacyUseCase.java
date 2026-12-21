@@ -2,7 +2,7 @@ package com.sa.elecciones.elections.features.trackcandidacy.application;
 
 import com.sa.elecciones.elections.application.model.CandidacyTrackingData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.features.trackcandidacy.application.port.out.ITrackCandidacyRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,10 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TrackCandidacyUseCase {
   private final ICandidacyRepository candidacyRepository;
-  private final IReviewHistoryRepository historyRepository;
+  private final ITrackCandidacyRepository historyRepository;
 
   public TrackCandidacyUseCase(ICandidacyRepository candidacyRepository,
-      IReviewHistoryRepository historyRepository) {
+      ITrackCandidacyRepository historyRepository) {
     this.candidacyRepository = candidacyRepository;
     this.historyRepository = historyRepository;
   }

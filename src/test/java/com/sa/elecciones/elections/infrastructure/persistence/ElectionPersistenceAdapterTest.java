@@ -59,14 +59,12 @@ class ElectionPersistenceAdapterTest {
   }
 
   @Test
-  void findsElectionByCodeAndIdAndMapsAllElections() {
+  void findsElectionByCodeAndId() {
     when(elections.findByCode("ELEC-2027")).thenReturn(Optional.of(election));
     when(elections.findById(1L)).thenReturn(Optional.of(election));
-    when(elections.findAll()).thenReturn(List.of(election));
 
     assertEquals("ELEC-2027", adapter.findElectionByCode("ELEC-2027").orElseThrow().code());
     assertEquals(1L, adapter.findElectionById(1L).orElseThrow().id());
-    assertEquals(1, adapter.findAllElections().size());
     assertTrue(adapter.findElectionByCode("missing").isEmpty());
   }
 
@@ -124,7 +122,6 @@ class ElectionPersistenceAdapterTest {
     when(parties.findById(10L)).thenReturn(Optional.of(party));
     when(parties.findByCreatedByUserIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(party));
     when(parties.findByElection_CodeOrderByCreatedAtDesc("ELEC-2027")).thenReturn(List.of(party));
-    when(parties.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(party));
     when(parties.existsActiveName("ELEC-2027", "Partido Uno", PoliticalState.RECHAZADO, null))
         .thenReturn(true);
     when(parties.existsActiveAcronym("ELEC-2027", "P1", PoliticalState.RECHAZADO, 10L))
@@ -135,14 +132,13 @@ class ElectionPersistenceAdapterTest {
     assertEquals("Partido Uno", adapter.findPartyById(10L).orElseThrow().name());
     assertEquals(1, adapter.findPartiesByOwner(7L).size());
     assertEquals(1, adapter.findPartiesByElectionCode("ELEC-2027").size());
-    assertEquals(1, adapter.findAllParties().size());
     assertTrue(adapter.existsActiveName("ELEC-2027", "Partido Uno", null));
     assertFalse(adapter.existsActiveAcronym("ELEC-2027", "P1", 10L));
     assertTrue(adapter.existsActiveRepresentative("ELEC-2027", 7L, null));
   }
 
   @Test
-  void savesAndDeletesPartyAndReportsMissingRelations() {
+  void savesPartyAndReportsMissingRelations() {
     when(elections.findById(1L)).thenReturn(Optional.of(election));
     when(parties.findById(10L)).thenReturn(Optional.of(party));
     when(parties.save(any(PoliticalPartyEntity.class))).thenAnswer(invocation -> {
@@ -153,8 +149,6 @@ class ElectionPersistenceAdapterTest {
 
     assertEquals("PAR-001", adapter.saveParty(partyData(null)).code());
     assertEquals("PAR-001", adapter.saveParty(partyData(10L)).code());
-    adapter.deletePartyById(10L);
-    verify(parties).deleteById(10L);
 
     when(elections.findById(2L)).thenReturn(Optional.empty());
     assertThrows(ElectionNotFoundException.class, () -> adapter.saveParty(partyDataForElection(2L)));
@@ -167,7 +161,6 @@ class ElectionPersistenceAdapterTest {
     when(candidacies.findById(20L)).thenReturn(Optional.of(candidacy));
     when(candidacies.findByCreatedByUserIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(candidacy));
     when(candidacies.findByElection_CodeOrderByCreatedAtDesc("ELEC-2027")).thenReturn(List.of(candidacy));
-    when(candidacies.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(candidacy));
     when(candidacies.existsActiveCandidate(1L, "1234567890123", PoliticalState.RECHAZADO, null))
         .thenReturn(true);
     when(candidacies.existsActiveOffice(1L, 10L, PublicOffice.PRESIDENCIA, null,
@@ -182,7 +175,6 @@ class ElectionPersistenceAdapterTest {
     assertEquals(20L, adapter.findCandidacyById(20L).orElseThrow().id());
     assertEquals(1, adapter.findCandidaciesByOwner(7L).size());
     assertEquals(1, adapter.findCandidaciesByElectionCode("ELEC-2027").size());
-    assertEquals(1, adapter.findAllCandidacies().size());
     assertTrue(adapter.existsActiveCandidate(1L, "1234567890123", null));
     assertTrue(adapter.existsActiveOffice(1L, 10L, PublicOffice.PRESIDENCIA, null, null));
     assertFalse(adapter.hasApprovedOffice(1L, PublicOffice.PRESIDENCIA, null));

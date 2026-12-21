@@ -10,11 +10,11 @@ import com.sa.elecciones.elections.application.exception.ElectionForbiddenExcept
 import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.StoredFileData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.features.downloadfile.application.DownloadFileQuery;
 import com.sa.elecciones.elections.features.downloadfile.application.DownloadFileUseCase;
+import com.sa.elecciones.elections.features.downloadfile.application.port.out.IDownloadFileStorage;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class DownloadFileUseCaseTest {
-  @Mock private IFileStorage fileStorage;
+  @Mock private IDownloadFileStorage fileStorage;
   @Mock private IPartyRepository partyRepository;
   @Mock private ICandidacyRepository candidacyRepository;
 

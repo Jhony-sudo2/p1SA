@@ -10,15 +10,20 @@ import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
 import com.sa.elecciones.elections.application.model.ReviewHistoryData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.IElectoralTableRepository;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IChangeElectionStateRepository;
+import com.sa.elecciones.elections.features.consultcatalog.application.port.out.IConsultElectionCatalogRepository;
+import com.sa.elecciones.elections.features.createelection.application.port.out.ICreateElectionRepository;
+import com.sa.elecciones.elections.features.managepollingstations.application.port.out.IManagePollingStationsRepository;
+import com.sa.elecciones.elections.features.managetables.application.port.out.IManageElectoralTablesRepository;
+import com.sa.elecciones.elections.features.trackcandidacy.application.port.out.ITrackCandidacyRepository;
+import com.sa.elecciones.elections.features.trackparty.application.port.out.ITrackPartyRepository;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
@@ -26,8 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRepository,
-    ICandidacyRepository, IReviewHistoryRepository, IElectionChangeRepository,
-    IPollingStationRepository, IElectoralTableRepository,IElection {
+    ICandidacyRepository, IReviewHistoryRepository, IPollingStationRepository,
+    ICreateElectionRepository, IChangeElectionStateRepository, IConsultElectionCatalogRepository,
+    IManagePollingStationsRepository, IManageElectoralTablesRepository,
+    ITrackPartyRepository, ITrackCandidacyRepository, IElection {
   private final ElectionRepository elections;
   private final PoliticalPartyRepository parties;
   private final CandidacyRepository candidacies;
@@ -101,12 +108,6 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   }
 
   @Override
-  @Transactional(readOnly = true)
-  public List<ElectionData> findAllElections() {
-    return elections.findAll().stream().map(this::toData).toList();
-  }
-
-  @Override
   @Transactional
   public ElectionChangeData saveElectionChange(ElectionChangeData data) {
     ElectionChangeEntity entity = new ElectionChangeEntity();
@@ -137,12 +138,6 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   @Transactional(readOnly = true)
   public List<PartyData> findPartiesByElectionCode(String electionCode) {
     return parties.findByElection_CodeOrderByCreatedAtDesc(electionCode).stream().map(this::toData).toList();
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<PartyData> findAllParties() {
-    return parties.findAllByOrderByCreatedAtDesc().stream().map(this::toData).toList();
   }
 
   @Override
@@ -181,12 +176,6 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   }
 
   @Override
-  @Transactional
-  public void deletePartyById(Long id) {
-    parties.deleteById(id);
-  }
-
-  @Override
   @Transactional(readOnly = true)
   public Optional<CandidacyData> findCandidacyById(Long id) {
     return candidacies.findById(id).map(this::toData);
@@ -204,12 +193,6 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   public List<CandidacyData> findCandidaciesByElectionCode(String electionCode) {
     return candidacies.findByElection_CodeOrderByCreatedAtDesc(electionCode).stream()
         .map(this::toData).toList();
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<CandidacyData> findAllCandidacies() {
-    return candidacies.findAllByOrderByCreatedAtDesc().stream().map(this::toData).toList();
   }
 
   @Override

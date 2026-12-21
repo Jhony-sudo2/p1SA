@@ -4,12 +4,11 @@ import com.sa.elecciones.elections.application.exception.ElectionConflictExcepti
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.application.port.out.IElectoralTableRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.features.managepollingstations.application.port.out.IManagePollingStationsRepository;
 import com.sa.elecciones.territories.application.api.ITerritoryService;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -20,17 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class ManagePollingStationsUseCase {
   private final IElectionRepository electionRepository;
   private final IPollingStationRepository stationRepository;
-  private final IElectoralTableRepository tableRepository;
-  private final ICandidacyRepository candidacyRepository;
+  private final IManagePollingStationsRepository manageRepository;
   private final ITerritoryService territoryService;
 
   public ManagePollingStationsUseCase(IElectionRepository electionRepository,
-      IPollingStationRepository stationRepository, IElectoralTableRepository tableRepository,
-      ICandidacyRepository candidacyRepository, ITerritoryService territoryService) {
+      IPollingStationRepository stationRepository, IManagePollingStationsRepository manageRepository,
+      ITerritoryService territoryService) {
     this.electionRepository = electionRepository;
     this.stationRepository = stationRepository;
-    this.tableRepository = tableRepository;
-    this.candidacyRepository = candidacyRepository;
+    this.manageRepository = manageRepository;
     this.territoryService = territoryService;
   }
 
@@ -39,7 +36,7 @@ public class ManagePollingStationsUseCase {
     if (electionRepository.findElectionByCode(electionCode).isEmpty()) {
       throw new ElectionNotFoundException("Election not found");
     }
-    return ManagePollingStationsResult.forList(stationRepository.findStationsByElectionCode(electionCode));
+    return ManagePollingStationsResult.forList(manageRepository.findStationsByElectionCode(electionCode));
   }
 
   @Transactional
@@ -48,7 +45,7 @@ public class ManagePollingStationsUseCase {
     validate(command);
     ensureUnique(election.id(), command.code(), null);
     OffsetDateTime evaluationDate = command.evaluationDate();
-    PollingStationData saved = stationRepository.saveStation(new PollingStationData(null, election.id(), election.code(),
+    PollingStationData saved = manageRepository.saveStation(new PollingStationData(null, election.id(), election.code(),
         command.code().trim(), command.name().trim(), command.address().trim(),
         command.departmentCode().trim(), command.municipalityCode().trim(), evaluationDate, null));
     return ManagePollingStationsResult.forStation(saved);
@@ -65,12 +62,12 @@ public class ManagePollingStationsUseCase {
     validate(command);
     ensureUnique(election.id(), command.code(), stationId);
     if (!current.municipalityCode().equals(command.municipalityCode())
-        && !stationRepository.hasOtherStationForMunicipality(election.id(), current.municipalityCode(), stationId)
-        && candidacyRepository.hasActiveOffice(election.id(), PublicOffice.ALCALDIA,
+        && !manageRepository.hasOtherStationForMunicipality(election.id(), current.municipalityCode(), stationId)
+        && manageRepository.hasActiveOffice(election.id(), PublicOffice.ALCALDIA,
             current.municipalityCode())) {
       throw new ElectionConflictException("Cannot remove the last station for a municipality with an approved mayoral candidacy");
     }
-    PollingStationData saved = stationRepository.saveStation(new PollingStationData(current.id(), current.electionId(),
+    PollingStationData saved = manageRepository.saveStation(new PollingStationData(current.id(), current.electionId(),
         current.electionCode(), command.code().trim(), command.name().trim(), command.address().trim(),
         command.departmentCode().trim(), command.municipalityCode().trim(), current.createdAt(),
         command.evaluationDate()));
@@ -82,15 +79,15 @@ public class ManagePollingStationsUseCase {
     PollingStationData current = stationRepository.findStationById(stationId)
         .orElseThrow(() -> new ElectionNotFoundException("Polling station not found"));
     ElectionData election = requireConfigElection(current.electionCode());
-    if (tableRepository.hasTables(stationId)) {
+    if (manageRepository.hasTables(stationId)) {
       throw new ElectionConflictException("Delete the station's tables before deleting the station");
     }
-    if (!stationRepository.hasOtherStationForMunicipality(election.id(), current.municipalityCode(), stationId)
-        && candidacyRepository.hasActiveOffice(election.id(), PublicOffice.ALCALDIA,
+    if (!manageRepository.hasOtherStationForMunicipality(election.id(), current.municipalityCode(), stationId)
+        && manageRepository.hasActiveOffice(election.id(), PublicOffice.ALCALDIA,
             current.municipalityCode())) {
       throw new ElectionConflictException("Cannot remove the last station for a municipality with an approved mayoral candidacy");
     }
-    stationRepository.deleteStationById(stationId);
+    manageRepository.deleteStationById(stationId);
   }
 
   private ElectionData requireConfigElection(String code) {
@@ -119,7 +116,7 @@ public class ManagePollingStationsUseCase {
   }
 
   private void ensureUnique(Long electionId, String code, Long excludingId) {
-    if (stationRepository.existsByElectionAndCode(electionId, code, excludingId)) {
+    if (manageRepository.existsByElectionAndCode(electionId, code, excludingId)) {
       throw new ElectionConflictException("Polling station code already exists in this election");
     }
   }

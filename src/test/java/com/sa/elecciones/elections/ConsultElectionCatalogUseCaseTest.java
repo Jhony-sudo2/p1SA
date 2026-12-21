@@ -8,12 +8,11 @@ import static org.mockito.Mockito.when;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.elections.application.model.PartyData;
-import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.features.consultcatalog.application.ConsultElectionCatalogQuery;
 import com.sa.elecciones.elections.features.consultcatalog.application.ConsultElectionCatalogUseCase;
+import com.sa.elecciones.elections.features.consultcatalog.application.port.out.IConsultElectionCatalogRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -25,8 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ConsultElectionCatalogUseCaseTest {
   @Mock private IElectionRepository electionRepository;
-  @Mock private IPartyRepository partyRepository;
-  @Mock private ICandidacyRepository candidacyRepository;
+  @Mock private IConsultElectionCatalogRepository catalogRepository;
 
   @InjectMocks
   private ConsultElectionCatalogUseCase useCase;
@@ -47,8 +45,8 @@ class ConsultElectionCatalogUseCaseTest {
         "photo-3", "legal-3", PoliticalState.PENDIENTE, EVALUATION_DATE, null);
     when(electionRepository.findElectionByCode(ELECTION_CODE)).thenReturn(Optional.of(election(
         com.sa.elecciones.elections.domain.ElectionState.CONFIGURACION)));
-    when(partyRepository.findPartiesByElectionCode(ELECTION_CODE)).thenReturn(List.of(approved, ownPending, privatePending));
-    when(candidacyRepository.findCandidaciesByElectionCode(ELECTION_CODE))
+    when(catalogRepository.findPartiesByElectionCode(ELECTION_CODE)).thenReturn(List.of(approved, ownPending, privatePending));
+    when(catalogRepository.findCandidaciesByElectionCode(ELECTION_CODE))
         .thenReturn(List.of(approvedCandidacy, ownPendingCandidacy, privateCandidacy));
 
     com.sa.elecciones.elections.features.consultcatalog.application.ConsultElectionCatalogResult result =

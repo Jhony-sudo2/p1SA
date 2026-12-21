@@ -2,7 +2,7 @@ package com.sa.elecciones.elections.features.trackparty.application;
 
 import com.sa.elecciones.elections.application.model.PartyTrackingData;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
-import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.features.trackparty.application.port.out.ITrackPartyRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,9 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TrackPartyUseCase {
   private final IPartyRepository partyRepository;
-  private final IReviewHistoryRepository historyRepository;
+  private final ITrackPartyRepository historyRepository;
 
-  public TrackPartyUseCase(IPartyRepository partyRepository, IReviewHistoryRepository historyRepository) {
+  public TrackPartyUseCase(IPartyRepository partyRepository, ITrackPartyRepository historyRepository) {
     this.partyRepository = partyRepository;
     this.historyRepository = historyRepository;
   }

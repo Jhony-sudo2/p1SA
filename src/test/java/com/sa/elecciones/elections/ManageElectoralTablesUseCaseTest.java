@@ -11,12 +11,12 @@ import static org.mockito.Mockito.when;
 import com.sa.elecciones.elections.application.model.ElectoralTableData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.application.port.out.IElectoralTableRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.managetables.application.ElectoralTableCommand;
 import com.sa.elecciones.elections.features.managetables.application.ManageElectoralTablesUseCase;
+import com.sa.elecciones.elections.features.managetables.application.port.out.IManageElectoralTablesRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ManageElectoralTablesUseCaseTest {
   @Mock private IElectionRepository electionRepository;
   @Mock private IPollingStationRepository stationRepository;
-  @Mock private IElectoralTableRepository tableRepository;
+  @Mock private IManageElectoralTablesRepository tableRepository;
 
   @InjectMocks
   private ManageElectoralTablesUseCase useCase;
