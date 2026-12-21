@@ -3,7 +3,6 @@ package com.sa.elecciones.votaciones.feat.consultballot.web;
 import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.votaciones.feat.consultballot.application.ConsultBallotQuery;
 import com.sa.elecciones.votaciones.feat.consultballot.application.ConsultBallotResult;
-import java.util.List;
 
 public final class Mapper {
   private Mapper() {}

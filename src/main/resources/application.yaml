@@ -1,0 +1,102 @@
+spring:
+  application:
+    name: elecciones
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/elecciones
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:root}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 12MB
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: "" # Gmail sender address
+    password: "" # Gmail app password
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
+  # ==========================================
+  # CONFIGURACIÓN OAUTH2 CLIENT - RENAP
+  # ==========================================
+  security:
+    oauth2:
+      client:
+        registration:
+          renap:
+            provider: renap
+            client-id: ${RENAP_CLIENT_ID:jhony-sudo2}
+            client-secret: ${RENAP_CLIENT_SECRET:wWFv6tI7BziBSj68AR5esr6CnQwdyjaHqlQWhoqO2ZI}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - territories:read
+              - citizens:read
+
+        provider:
+          renap:
+            token-uri: https://citizen-registry-api.leohasa.com/renap/api/oauth2/token
+
+# ==========================================
+# CONFIGURACIÓN JWT DE TU APLICACIÓN
+# ==========================================
+security:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:estaesaklsdjfaseldkfjasslefkjasdldkfjafsldfmaseameiavmsefamssefoavsefmasoefampefasv}
+    expiration-time: 3600000
+
+# ==========================================
+# CONFIGURACIÓN DE INTEGRACIÓN RENAP
+# ==========================================
+integrations:
+  renap:
+    base-url: https://citizen-registry-api.leohasa.com/renap/api/v1
+    connect-timeout: 3s
+    read-timeout: 8s
+
+# ==========================================
+# SWAGGER
+# ==========================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+# ==========================================
+# SERVIDOR
+# ==========================================
+server:
+  servlet:
+    context-path: /api
+
+storage:
+  google-cloud:
+    project-id: ${GCS_PROJECT_ID:}
+    bucket-name: ${GCS_BUCKET_NAME:}
+    credentials-json: ${GCS_CREDENTIALS_JSON:}
