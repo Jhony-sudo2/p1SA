@@ -96,7 +96,5 @@ server:
     context-path: /api
 
 storage:
-  google-cloud:
-    project-id: ${GCS_PROJECT_ID:}
-    bucket-name: ${GCS_BUCKET_NAME:}
-    credentials-json: ${GCS_CREDENTIALS_JSON:}
+  local:
+    directory: ${STORAGE_DIRECTORY:./uploads}

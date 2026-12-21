@@ -38,7 +38,7 @@ public class RegisterCandidacyEndpoint {
       @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
       @ApiResponse(responseCode = "404", description = "Elección o partido no encontrado"),
       @ApiResponse(responseCode = "409", description = "Registro cerrado, candidato no elegible o candidatura duplicada"),
-      @ApiResponse(responseCode = "503", description = "Google Cloud Storage no está disponible")
+      @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")
   })
   public RegisterCandidacyResponse handle(
       @Parameter(description = "Código de la elección", example = "ELEC-2027")

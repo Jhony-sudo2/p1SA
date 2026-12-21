@@ -35,7 +35,7 @@ public class CorrectPartyEndpoint {
       @ApiResponse(responseCode = "403", description = "La solicitud pertenece a otro representante"),
       @ApiResponse(responseCode = "404", description = "Partido no encontrado"),
       @ApiResponse(responseCode = "409", description = "La solicitud no está observada o hay datos duplicados"),
-      @ApiResponse(responseCode = "503", description = "Google Cloud Storage no está disponible")
+      @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")
   })
   public CorrectPartyResponse handle(
       @Parameter(description = "ID del partido", example = "12") @PathVariable Long partyId,

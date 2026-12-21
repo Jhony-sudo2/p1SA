@@ -35,7 +35,7 @@ public class CorrectCandidacyEndpoint {
       @ApiResponse(responseCode = "403", description = "La candidatura pertenece a otro representante"),
       @ApiResponse(responseCode = "404", description = "Candidatura no encontrada"),
       @ApiResponse(responseCode = "409", description = "La candidatura no está observada o hay conflicto de elegibilidad"),
-      @ApiResponse(responseCode = "503", description = "Google Cloud Storage no está disponible")
+      @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")
   })
   public CorrectCandidacyResponse handle(
       @Parameter(description = "ID de la candidatura", example = "24") @PathVariable Long candidacyId,
