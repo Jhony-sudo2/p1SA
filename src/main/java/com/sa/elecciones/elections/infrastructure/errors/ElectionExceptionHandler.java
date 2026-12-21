@@ -4,7 +4,6 @@ import com.sa.elecciones.elections.application.exception.ElectionConflictExcepti
 import com.sa.elecciones.elections.application.exception.ElectionForbiddenException;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
-import com.sa.elecciones.elections.application.exception.ResultsModuleUnavailableException;
 import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -42,7 +41,7 @@ public class ElectionExceptionHandler {
     return respond(HttpStatus.CONFLICT, detail, request);
   }
 
-  @ExceptionHandler({FileStorageUnavailableException.class, ResultsModuleUnavailableException.class})
+  @ExceptionHandler(FileStorageUnavailableException.class)
   public ResponseEntity<ProblemDetail> unavailable(RuntimeException exception,
       HttpServletRequest request) {
     return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);

@@ -1,6 +1,6 @@
 package com.sa.elecciones.votaciones.infrastructure.results;
 
-import com.sa.elecciones.votaciones.application.api.IElectionResultsService;
+import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IElectionResultsPort;
 import com.sa.elecciones.votaciones.feat.closetally.application.CloseAndTallyCommand;
 import com.sa.elecciones.votaciones.feat.closetally.application.CloseAndTallyUseCase;
 import com.sa.elecciones.votaciones.feat.publishfinalresults.application.PublishFinalResultsCommand;
@@ -9,7 +9,7 @@ import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
 
 @Service
-public class ElectionResultsService implements IElectionResultsService {
+public class ElectionResultsService implements IElectionResultsPort {
   private final CloseAndTallyUseCase closeAndTallyUseCase;
   private final PublishFinalResultsUseCase publishFinalResultsUseCase;
 

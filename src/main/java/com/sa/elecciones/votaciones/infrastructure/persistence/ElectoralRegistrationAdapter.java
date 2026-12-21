@@ -1,6 +1,8 @@
 package com.sa.elecciones.votaciones.infrastructure.persistence;
 
-import com.sa.elecciones.votaciones.application.api.ElectoralRegistrationCreatedEvent;
+import com.sa.elecciones.elections.application.api.ElectoralRegistrationCreatedEvent;
+import com.sa.elecciones.elections.application.api.ElectionTableCapacityUnavailableException;
+import com.sa.elecciones.votaciones.application.api.ElectoralTableCapacityUnavailableException;
 import com.sa.elecciones.votaciones.application.model.RegisterElectoralData;
 import com.sa.elecciones.votaciones.application.port.out.IRegistrationQueryRepository;
 import com.sa.elecciones.votaciones.feat.registerelectoral.application.port.out.IRegisterElectoralRepository;
@@ -49,9 +51,13 @@ public class ElectoralRegistrationAdapter
     ElectoralRegistrationJpaEntity entity = toEntity(registerElectoralData);
     ElectoralRegistrationJpaEntity saved = registrations.saveAndFlush(entity);
     // The synchronous listener reserves the seat in this transaction; failure rolls back this insert.
-    eventPublisher.publishEvent(
-        new ElectoralRegistrationCreatedEvent(
-            saved.getId(), saved.getElectionId(), saved.getElectoralTableId()));
+    try {
+      eventPublisher.publishEvent(
+          new ElectoralRegistrationCreatedEvent(
+              saved.getId(), saved.getElectionId(), saved.getElectoralTableId()));
+    } catch (ElectionTableCapacityUnavailableException exception) {
+      throw new ElectoralTableCapacityUnavailableException(saved.getElectoralTableId(), exception);
+    }
     return toData(saved);
   }
 

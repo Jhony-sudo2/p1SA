@@ -8,7 +8,6 @@ import com.sa.elecciones.elections.application.exception.ElectionConflictExcepti
 import com.sa.elecciones.elections.application.exception.ElectionForbiddenException;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
-import com.sa.elecciones.elections.application.exception.ResultsModuleUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,11 +48,9 @@ class ElectionExceptionHandlerTest {
   }
 
   @Test
-  void mapsUnavailableStorageAndResultsServices() {
+  void mapsUnavailableStorage() {
     assertProblem(handler.unavailable(new FileStorageUnavailableException("Storage unavailable"), request),
         HttpStatus.SERVICE_UNAVAILABLE, "Storage unavailable");
-    assertProblem(handler.unavailable(new ResultsModuleUnavailableException("Results unavailable"), request),
-        HttpStatus.SERVICE_UNAVAILABLE, "Results unavailable");
   }
 
   private void assertProblem(ResponseEntity<ProblemDetail> response, HttpStatus status,

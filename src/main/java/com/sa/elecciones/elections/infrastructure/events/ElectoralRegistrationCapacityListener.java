@@ -1,8 +1,8 @@
 package com.sa.elecciones.elections.infrastructure.events;
 
 import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.votaciones.application.api.ElectoralRegistrationCreatedEvent;
-import com.sa.elecciones.votaciones.application.api.ElectoralTableCapacityUnavailableException;
+import com.sa.elecciones.elections.application.api.ElectoralRegistrationCreatedEvent;
+import com.sa.elecciones.elections.application.api.ElectionTableCapacityUnavailableException;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +20,7 @@ public class ElectoralRegistrationCapacityListener {
     boolean seatReserved =
         election.reserveAvailableSeat(event.electionId(), event.electoralTableId());
     if (!seatReserved) {
-      throw new ElectoralTableCapacityUnavailableException(event.electoralTableId());
+      throw new ElectionTableCapacityUnavailableException(event.electoralTableId());
     }
   }
 }

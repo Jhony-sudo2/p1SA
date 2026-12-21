@@ -8,7 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sa.elecciones.votaciones.application.api.ElectoralRegistrationCreatedEvent;
+import com.sa.elecciones.elections.application.api.ElectoralRegistrationCreatedEvent;
 import com.sa.elecciones.votaciones.application.model.RegisterElectoralData;
 import java.util.List;
 import java.util.Optional;

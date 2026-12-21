@@ -75,7 +75,7 @@ integrations:
   renap:
     base-url: https://citizen-registry-api.leohasa.com/renap/api/v1
     connect-timeout: 3s
-    read-timeout: 8s
+    read-timeout: ${RENAP_READ_TIMEOUT:8s}
 
 # ==========================================
 # SWAGGER

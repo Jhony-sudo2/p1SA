@@ -103,4 +103,5 @@ public class GlobalExceptionHandler {
     problem.setInstance(URI.create(request.getRequestURI()));
     return problem;
   }
+
 }
