@@ -1,18 +1,20 @@
 spring:
   application:
     name: elecciones
-
+  config:
+    import: optional:file:.env[.properties]
   flyway:
     enabled: true
     baseline-on-migrate: true
     baseline-version: 1
-
+    default-schema: public
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/elecciones}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:}
 
   jpa:
+    mapping-resources: META-INF/orm.xml
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -96,7 +98,7 @@ server:
     context-path: /api
 
 storage:
-  provider: ${STORAGE_PROVIDER:minio}
+  provider: ${STORAGE_PROVIDER:local}
   local:
     directory: ${STORAGE_DIRECTORY:./uploads}
   minio:

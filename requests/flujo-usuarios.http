@@ -1,8 +1,8 @@
 @baseUrl = http://localhost:8080/api
-@cui = REPLACE_WITH_VALID_RENAP_CUI_NOT_REGISTERED_YET
+@cui = 0010043860905
 @email = ciudadano@example.com
-@password = ReplaceWithPassword123
-@citizenToken = REPLACE_WITH_TOKEN_FROM_LOGIN
+@password = hola123456
+@citizenToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjQsImN1aSI6IjAwMTAwNDM4NjA5MDUiLCJyb2xlcyI6WyJST0xFX1VTRVIiXSwic3ViIjoiY2l1ZGFkYW5vQGV4YW1wbGUuY29tIiwiaWF0IjoxNzk3ODgzMDk5LCJleHAiOjE3OTc4ODY2OTl9.7-Plms4SjzQUiiUAIhqjGt1qYw9cvhMBmK8a2LRLlig
 
 ### Registrar usuario y validar el CUI con RENAP
 POST {{baseUrl}}/v1/users

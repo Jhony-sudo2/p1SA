@@ -12,7 +12,8 @@ public interface NotificationJpaRepository extends JpaRepository<NotificationEnt
       SELECT notification
       FROM NotificationEntity notification
       WHERE (:status IS NULL OR notification.status = :status)
-        AND (:recipientEmail IS NULL OR LOWER(notification.recipientEmail) = LOWER(:recipientEmail))
+        AND (:recipientEmail IS NULL
+             OR LOWER(notification.recipientEmail) = LOWER(CAST(:recipientEmail AS string)))
       """)
   Page<NotificationEntity> search(
       @Param("status") NotificationStatus status,

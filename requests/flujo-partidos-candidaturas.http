@@ -1,12 +1,12 @@
 @baseUrl = http://localhost:8080/api
-@representativeToken = REPLACE_WITH_REPRESENTATIVE_TOKEN
+@representativeToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjQsImN1aSI6IjAwMTAwNDM4NjA5MDUiLCJyb2xlcyI6WyJST0xFX1VTRVIiXSwic3ViIjoiY2l1ZGFkYW5vQGV4YW1wbGUuY29tIiwiaWF0IjoxNzk3ODgzMDk5LCJleHAiOjE3OTc4ODY2OTl9.7-Plms4SjzQUiiUAIhqjGt1qYw9cvhMBmK8a2LRLlig
 @reviewerToken = REPLACE_WITH_REVIEWER_TOKEN
 @electionCode = ELEC-2027
 @partyId = REPLACE_WITH_PARTY_ID_FROM_RESPONSE
 @presidentialCandidacyId = REPLACE_WITH_PRESIDENTIAL_CANDIDACY_ID
 @mayoralCandidacyId = REPLACE_WITH_MAYORAL_CANDIDACY_ID
-@presidentialCui = REPLACE_WITH_ELIGIBLE_RENAP_CUI
-@mayoralCui = REPLACE_WITH_ELIGIBLE_RENAP_CUI
+@presidentialCui = 0100155920907
+@mayoralCui = 0100175410908
 @municipalityCode = 0101
 
 ### Registrar partido (multipart). Requiere usuario autenticado.

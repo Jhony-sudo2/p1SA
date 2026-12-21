@@ -1,7 +1,7 @@
 @baseUrl = http://localhost:8080/api
-@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjEsImN1aSI6IjEyMzQ1Njc4OTQ1NjciLCJyb2xlcyI6WyJST0xFX0FETUlOIl0sInN1YiI6ImFkbWluQGFkbWluLmNvbSIsImlhdCI6MTc5Nzg4MTQyNSwiZXhwIjoxNzk3ODg1MDI1fQ.EeEmYZi9mGmfi4659y0Qb9xMNDfs4TZ7KUnOqqikn0I
 @electionCode = ELEC-2027
-@electionId = REPLACE_WITH_ELECTION_ID_FROM_CREATE
+@electionId = 1
 
 ### Crear eleccion. Ejecutar una sola vez para el codigo indicado.
 POST {{baseUrl}}/v1/elections

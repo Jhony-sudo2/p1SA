@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_3_2.xsd"
+                 version="3.2">
+
+    <!--
+      Overrides only the table schema for each entity.
+      Entity fields, columns, relationships, IDs and other annotations remain active.
+      This keeps the Java entity classes unchanged.
+    -->
+
+    <!-- MODULE: elections -->
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.ElectionEntity">
+        <table name="elections" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.ElectionChangeEntity">
+        <table name="election_change" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.PoliticalPartyEntity">
+        <table name="political_party" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.CandidacyEntity">
+        <table name="candidacy" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.ReviewHistoryEntity">
+        <table name="review_history" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.PollingStationEntity">
+        <table name="polling_station" schema="elections"/>
+    </entity>
+    <entity class="com.sa.elecciones.elections.infrastructure.persistence.ElectoralTableEntity">
+        <table name="electoral_table" schema="elections"/>
+    </entity>
+
+    <!-- MODULE: votaciones -->
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.ElectoralRegistrationJpaEntity">
+        <table name="electoral_registration" schema="votaciones"/>
+    </entity>
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.VoterParticipationJpaEntity">
+        <table name="voter_participation" schema="votaciones"/>
+    </entity>
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.BallotJpaEntity">
+        <table name="ballot" schema="votaciones"/>
+    </entity>
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.BallotSelectionJpaEntity">
+        <table name="ballot_selection" schema="votaciones"/>
+    </entity>
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.ElectionResultJpaEntity">
+        <table name="election_result" schema="votaciones"/>
+    </entity>
+    <entity class="com.sa.elecciones.votaciones.infrastructure.persistence.ElectionResultDetailJpaEntity">
+        <table name="election_result_detail" schema="votaciones"/>
+    </entity>
+
+    <!-- MODULE: users -->
+    <entity class="com.sa.elecciones.users.infrastructure.persistence.UserEntity">
+        <table name="users" schema="users"/>
+    </entity>
+
+    <!-- MODULE: territories -->
+    <entity class="com.sa.elecciones.territories.infrastructure.persistence.DepartmentEntity">
+        <table name="department" schema="territories"/>
+    </entity>
+    <entity class="com.sa.elecciones.territories.infrastructure.persistence.MunicipalityEntity">
+        <table name="municipality" schema="territories"/>
+    </entity>
+
+    <!-- MODULE: notifications -->
+    <entity class="com.sa.elecciones.notifications.infrastructure.persistence.NotificationEntity">
+        <table name="notification" schema="notifications"/>
+    </entity>
+
+</entity-mappings>

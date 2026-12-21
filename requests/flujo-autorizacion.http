@@ -1,9 +1,9 @@
 @baseUrl = http://localhost:8080/api
-@adminCui = REPLACE_WITH_INITIAL_ADMIN_CUI
-@adminPassword = REPLACE_WITH_INITIAL_ADMIN_PASSWORD
+@adminCui = 1234567894567
+@adminPassword = admin123456
 @citizenCui = REPLACE_WITH_REGISTERED_CITIZEN_CUI
 @citizenPassword = REPLACE_WITH_CITIZEN_PASSWORD
-@adminToken = REPLACE_WITH_ADMIN_TOKEN_FROM_LOGIN
+@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjEsImN1aSI6IjEyMzQ1Njc4OTQ1NjciLCJyb2xlcyI6WyJST0xFX0FETUlOIl0sInN1YiI6ImFkbWluQGFkbWluLmNvbSIsImlhdCI6MTc5Nzg4MTQyNSwiZXhwIjoxNzk3ODg1MDI1fQ.EeEmYZi9mGmfi4659y0Qb9xMNDfs4TZ7KUnOqqikn0I
 @citizenToken = REPLACE_WITH_CITIZEN_TOKEN_FROM_LOGIN
 
 ### 1. Obtener token de administrador; copiar el campo token a @adminToken
