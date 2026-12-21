@@ -1,0 +1,71 @@
+@baseUrl = http://localhost:8080/api
+@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@electionCode = ELEC-2027
+@stationId = REPLACE_WITH_STATION_ID_FROM_CREATE
+@tableId = REPLACE_WITH_TABLE_ID_FROM_CREATE
+
+### Listar centros de una eleccion
+GET {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+
+### Crear centro de votacion
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-001",
+  "name": "Escuela Central",
+  "address": "Avenida Central 1-20",
+  "departmentCode": "01",
+  "municipalityCode": "0101",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### Actualizar centro
+PUT {{baseUrl}}/v1/polling-stations/{{stationId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-001",
+  "name": "Escuela Central",
+  "address": "Avenida Central 1-20, zona 1",
+  "departmentCode": "01",
+  "municipalityCode": "0101",
+  "evaluationDate": "2026-12-22T12:00:00-06:00"
+}
+
+### Listar mesas del centro
+GET {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
+Authorization: Bearer {{adminToken}}
+
+### Crear mesa con capacidad positiva
+POST {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### Actualizar mesa
+PUT {{baseUrl}}/v1/electoral-tables/{{tableId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T12:00:00-06:00"
+}
+
+### Eliminar mesa; requiere que no haya registros asignados
+DELETE {{baseUrl}}/v1/electoral-tables/{{tableId}}
+Authorization: Bearer {{adminToken}}
+
+### Eliminar centro; requiere que no tenga mesas
+DELETE {{baseUrl}}/v1/polling-stations/{{stationId}}
+Authorization: Bearer {{adminToken}}

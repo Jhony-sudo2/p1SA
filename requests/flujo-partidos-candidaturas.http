@@ -1,0 +1,195 @@
+@baseUrl = http://localhost:8080/api
+@representativeToken = REPLACE_WITH_REPRESENTATIVE_TOKEN
+@reviewerToken = REPLACE_WITH_REVIEWER_TOKEN
+@electionCode = ELEC-2027
+@partyId = REPLACE_WITH_PARTY_ID_FROM_RESPONSE
+@presidentialCandidacyId = REPLACE_WITH_PRESIDENTIAL_CANDIDACY_ID
+@mayoralCandidacyId = REPLACE_WITH_MAYORAL_CANDIDACY_ID
+@presidentialCui = REPLACE_WITH_ELIGIBLE_RENAP_CUI
+@mayoralCui = REPLACE_WITH_ELIGIBLE_RENAP_CUI
+@municipalityCode = 0101
+
+### Registrar partido (multipart). Requiere usuario autenticado.
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido de demostracion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PDD
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551234
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-10T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### Consultar partidos propios
+GET {{baseUrl}}/v1/parties/mine
+Authorization: Bearer {{representativeToken}}
+
+### Revisor observa el partido; copiar el id de la respuesta a @partyId
+POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=OBSERVAR&reason=Falta%20documentacion&evaluationDate=2027-01-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### Corregir partido observado con archivos nuevos
+PUT {{baseUrl}}/v1/parties/{{partyId}}
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido de demostracion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PDD
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551234
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-11T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### Revisor aprueba el partido corregido
+POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=APROBAR&evaluationDate=2027-01-12T12:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### Registrar candidatura presidencial del partido aprobado
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{presidentialCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-10T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### Consultar candidaturas propias
+GET {{baseUrl}}/v1/candidacies/mine
+Authorization: Bearer {{representativeToken}}
+
+### Revisor observa la candidatura presidencial
+POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=OBSERVAR&reason=Revisar%20documento&evaluationDate=2027-02-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### Corregir candidatura observada
+PUT {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{presidentialCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-11T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### Revisor aprueba candidatura presidencial corregida
+POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T12:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### Registrar candidatura municipal con CUI habilitado del municipio indicado
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{mayoralCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+{{municipalityCode}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-10T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### Revisor aprueba candidatura municipal
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}

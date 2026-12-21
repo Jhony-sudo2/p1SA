@@ -1,0 +1,75 @@
+@baseUrl = http://localhost:8080/api
+@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@electionCode = ELEC-2027
+@electionId = REPLACE_WITH_ELECTION_ID_FROM_CREATE
+
+### Crear eleccion. Ejecutar una sola vez para el codigo indicado.
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "{{electionCode}}",
+  "name": "Elecciones generales 2027",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### Actualizar calendario mientras la eleccion sigue en CONFIGURACION
+PUT {{baseUrl}}/v1/elections/{{electionCode}}/calendar
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### Consultar catalogo aprobado; endpoint publico
+GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog?state=APROBADO&page=0&size=20
+
+### Pasar de CONFIGURACION a PROGRAMADA despues del cierre del padron
+### Ejecutar despues de crear centros, mesas y candidaturas aprobadas.
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-03-16T00:00:00-06:00"
+}
+
+### Pasar de PROGRAMADA a ABIERTA al inicio de la eleccion
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T06:00:00-06:00"
+}
+
+### Pasar de ABIERTA a CERRADA despues del cierre
+### Esta operacion calcula los resultados.
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T18:00:00-06:00"
+}
+
+### Pasar de CERRADA a PUBLICADA despues de publicar resultados preliminares
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T18:01:00-06:00"
+}

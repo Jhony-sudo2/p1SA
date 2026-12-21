@@ -1,0 +1,28 @@
+@baseUrl = http://localhost:8080/api
+@cui = REPLACE_WITH_VALID_RENAP_CUI_NOT_REGISTERED_YET
+@email = ciudadano@example.com
+@password = ReplaceWithPassword123
+@citizenToken = REPLACE_WITH_TOKEN_FROM_LOGIN
+
+### Registrar usuario y validar el CUI con RENAP
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{cui}}",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Iniciar sesion con el usuario recien creado
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{cui}}",
+  "password": "{{password}}"
+}
+
+### Consultar perfil propio; copia el token de login en @citizenToken
+GET {{baseUrl}}/v1/users/profile
+Authorization: Bearer {{citizenToken}}

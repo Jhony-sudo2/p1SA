@@ -39,9 +39,9 @@ Pruebas de integración PostgreSQL/Flyway con Testcontainers:
 
 Las pruebas de integración requieren Docker activo. El reporte JaCoCo está en `target/site/jacoco/index.html`.
 
-## Peticiones de demostración
+## Colección de peticiones
 
-La colección ejecutable está en [`requests/flujo-autorizacion.http`](requests/flujo-autorizacion.http). Primero se obtienen los tokens del administrador y de un ciudadano con `POST /api/v1/login`; después se ejecutan las tres consultas al registro de notificaciones para obtener 200, 401 y 403.
+Los archivos `.http` organizados por flujo están en [`requests/`](requests/README.md). Incluyen usuarios, autenticación/autorización, elecciones, infraestructura electoral, partidos y candidaturas, empadronamiento, votación, resultados, notificaciones y archivos. La guía explica el orden sugerido y cómo completar tokens e IDs desde las respuestas.
 
 ## Publicar la imagen
 

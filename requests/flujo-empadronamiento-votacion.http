@@ -1,0 +1,53 @@
+@baseUrl = http://localhost:8080/api
+@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@citizenToken = REPLACE_WITH_CITIZEN_TOKEN
+@electionId = REPLACE_WITH_ELECTION_ID
+@presidentialCandidacyId = REPLACE_WITH_APPROVED_PRESIDENTIAL_CANDIDACY_ID
+@mayoralCandidacyId = REPLACE_WITH_APPROVED_MAYORAL_CANDIDACY_ID
+@departmentCode = 01
+@municipalityCode = 0101
+
+### Empadronar al ciudadano; ejecutar despues de pasar la eleccion a PROGRAMADA
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-14"
+}
+
+### Consultar el empadronamiento propio
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration
+Authorization: Bearer {{citizenToken}}
+
+### Administrador consulta padron y ocupacion de mesas
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?departmentCode={{departmentCode}}&municipalityCode={{municipalityCode}}&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### Ciudadano consulta su papeleta; ejecutar despues de pasar la eleccion a ABIERTA
+GET {{baseUrl}}/v1/elections/{{electionId}}/ballot
+Authorization: Bearer {{citizenToken}}
+
+### Emitir voto; candidaturas aprobadas deben corresponder al padron y municipio
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T07:00:00-06:00",
+  "selections": [
+    {
+      "publicOffice": "PRESIDENCIA",
+      "candidacyId": {{presidentialCandidacyId}},
+      "blank": false
+    },
+    {
+      "publicOffice": "ALCALDIA",
+      "candidacyId": {{mayoralCandidacyId}},
+      "blank": false
+    }
+  ]
+}
+
+### Consulta publica de participacion por departamento y municipio
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation?departmentCode={{departmentCode}}&municipalityCode={{municipalityCode}}

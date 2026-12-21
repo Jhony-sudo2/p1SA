@@ -1,0 +1,35 @@
+@baseUrl = http://localhost:8080/api
+@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@representativeToken = REPLACE_WITH_REPRESENTATIVE_TOKEN
+@electionId = REPLACE_WITH_ELECTION_ID
+@publicFileId = REPLACE_WITH_APPROVED_LOGO_FILE_ID
+@privateFileId = REPLACE_WITH_PARTY_OR_CANDIDACY_DOCUMENTATION_FILE_ID
+
+### Publicar resultados preliminares despues del cierre y conteo
+POST {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary/publication
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "publicationDate": "2027-06-01T18:01:00-06:00"
+}
+
+### Consultar resultados preliminares nacionales
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=NACIONAL&scopeCode=NACIONAL
+
+### Consultar resultados finales en JSON; requiere estado PUBLICADA
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL&format=JSON
+
+### Descargar resultados finales en PDF; requiere estado PUBLICADA
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL&format=PDF
+
+### Administrador consulta el registro de notificaciones
+GET {{baseUrl}}/v1/notifications?status=ENVIADA&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### Descargar logo aprobado publicamente
+GET {{baseUrl}}/files?fileId={{publicFileId}}
+
+### Descargar documento privado propio
+GET {{baseUrl}}/v1/files?fileId={{privateFileId}}
+Authorization: Bearer {{representativeToken}}
