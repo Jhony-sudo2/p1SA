@@ -6,6 +6,7 @@ import java.util.Optional;
 
 public interface IElectionRepository {
   Optional<ElectionData> findElectionByCode(String code);
+  Optional<ElectionData> findElectionByCodeForUpdate(String code);
 
   Optional<ElectionData> findElectionById(Long id);
 

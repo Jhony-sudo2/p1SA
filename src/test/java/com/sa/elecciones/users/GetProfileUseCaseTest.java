@@ -21,7 +21,7 @@ class GetProfileUseCaseTest {
   @Test
   void returnsProfileFieldsForRequestedUser() {
     when(repository.getProfile(42L)).thenReturn(
-        new User(42L, "1234567890123", "person@example.com", "Ana", "Perez", "hashed"));
+        new User(42L, "1234567890123", "person@example.com", "Ana", "Perez", "hashed", null));
 
     ProfileResult result = useCase.execute(42L);
 

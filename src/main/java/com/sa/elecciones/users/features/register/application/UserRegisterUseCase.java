@@ -42,7 +42,8 @@ public class UserRegisterUseCase {
             command.email(),
             citizen.firstNames(),
             citizen.lastNames(),
-            encodedPassword);
+            encodedPassword,
+            citizen.birthDate());
     User savedUser = userRepository.save(user);
     return new UserRegisterResult(
         savedUser.id(),

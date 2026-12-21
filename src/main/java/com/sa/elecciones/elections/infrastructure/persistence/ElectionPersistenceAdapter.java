@@ -1,5 +1,6 @@
 package com.sa.elecciones.elections.infrastructure.persistence;
 
+import com.sa.elecciones.elections.application.api.IElection;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.elections.application.model.ElectionChangeData;
@@ -26,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRepository,
     ICandidacyRepository, IReviewHistoryRepository, IElectionChangeRepository,
-    IPollingStationRepository, IElectoralTableRepository {
+    IPollingStationRepository, IElectoralTableRepository,IElection {
   private final ElectionRepository elections;
   private final PoliticalPartyRepository parties;
   private final CandidacyRepository candidacies;
@@ -54,9 +55,21 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   }
 
   @Override
+  @Transactional
+  public Optional<ElectionData> findElectionByCodeForUpdate(String code) {
+    return elections.findByCodeForUpdate(code).map(this::toData);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public Optional<ElectionData> findElectionById(Long id) {
     return elections.findById(id).map(this::toData);
+  }
+
+  @Override
+  @Transactional
+  public Optional<ElectionData> findElectionByIdForUpdate(Long id) {
+    return elections.findByIdForUpdate(id).map(this::toData);
   }
 
   @Override
@@ -437,4 +450,36 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
         entity.getPollingStation().getCode(), entity.getCode(), entity.getCapacity(),
         entity.getCreatedAt(), entity.getUpdatedAt());
   }
+
+  @Override
+  public List<ElectoralTableData> findTablesByElectionIdAndMunicipalityCode(Long electionId, String municipalityCode) {
+    List<ElectoralTableEntity> tablesList = tables.findByPollingStation_Election_IdAndPollingStation_MunicipalityCodeAndCapacityGreaterThanOrderByIdAsc(
+        electionId, municipalityCode, 0);
+    return tablesList.stream().map(this::toData).toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ElectoralTableData> findTablesByElectionId(Long electionId) {
+    return tables.findByPollingStation_Election_IdOrderByIdAsc(electionId).stream()
+        .map(this::toData)
+        .toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<CandidacyData> findApprovedCandidaciesByElectionId(Long electionId) {
+    return candidacies.findByElection_IdAndStateOrderByPublicOfficeAscMunicipalityCodeAscIdAsc(
+            electionId, PoliticalState.APROBADO)
+        .stream()
+        .map(this::toData)
+        .toList();
+  }
+
+  @Override
+  @Transactional
+  public boolean reserveAvailableSeat(Long electionId, Long electoralTableId) {
+    return tables.reserveAvailableSeat(electionId, electoralTableId) == 1;
+  }
+
 }

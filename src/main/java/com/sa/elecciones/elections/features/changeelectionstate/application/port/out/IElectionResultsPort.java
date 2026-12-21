@@ -1,7 +1,9 @@
 package com.sa.elecciones.elections.features.changeelectionstate.application.port.out;
 
-public interface IElectionResultsPort {
-  void closeAndTally(Long electionId);
+import java.time.OffsetDateTime;
 
-  void publishFinalResults(Long electionId);
+public interface IElectionResultsPort {
+  void closeAndTally(Long electionId, OffsetDateTime evaluationDate);
+
+  void publishFinalResults(Long electionId, OffsetDateTime publicationDate);
 }

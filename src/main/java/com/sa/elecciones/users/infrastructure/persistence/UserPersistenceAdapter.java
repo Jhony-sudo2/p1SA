@@ -1,6 +1,7 @@
 package com.sa.elecciones.users.infrastructure.persistence;
 
 import com.sa.elecciones.users.application.api.IUserLookUp;
+import com.sa.elecciones.users.application.model.UserModel;
 import com.sa.elecciones.users.application.port.out.IUserRepository;
 import com.sa.elecciones.users.domain.User;
 import com.sa.elecciones.users.features.getprofile.application.port.out.IGerProfileRepository;
@@ -50,5 +51,16 @@ public class UserPersistenceAdapter implements IUserRepository,IGerProfileReposi
   @Override
   public Optional<String> findEmailById(Long id) {
     return userRepository.findById(id).map(UserEntity::getEmail);
+  }
+
+  @Override
+  public Optional<UserModel> findById(Long id) {
+    return userRepository.findById(id).map(userEntity -> new UserModel(
+        userEntity.getId(),
+        userEntity.getCui(),
+        userEntity.isActive(),
+        userEntity.getEmail(),
+        userEntity.getBirthDate()
+    ));
   }
 }

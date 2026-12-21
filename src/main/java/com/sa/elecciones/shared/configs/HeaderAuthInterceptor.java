@@ -58,7 +58,9 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
         || path.startsWith("/api/webjars")
         || path.startsWith("/api/v1/login")
         || path.startsWith("/api/v1/users") && "POST".equals(method)
-        || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/catalog");
+        || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/catalog")
+        || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/participation")
+        || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/results/(preliminary|final)");
   }
 
   private boolean unauthorized(HttpServletResponse response) {

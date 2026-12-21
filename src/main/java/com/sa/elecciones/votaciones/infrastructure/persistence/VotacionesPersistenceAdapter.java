@@ -1,124 +1,97 @@
 package com.sa.elecciones.votaciones.infrastructure.persistence;
 
-import jakarta.persistence.EntityManager;
+import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.votaciones.application.model.BallotSelectionCountData;
+import com.sa.elecciones.votaciones.application.model.BallotSelectionData;
+import com.sa.elecciones.votaciones.application.model.ParticipationCountData;
+import com.sa.elecciones.votaciones.application.model.VoterParticipationData;
+import com.sa.elecciones.votaciones.feat.castvote.application.port.out.ICastVoteRepository;
+import com.sa.elecciones.votaciones.feat.closetally.application.port.out.ICloseAndTallyRepository;
+import com.sa.elecciones.votaciones.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public class VotacionesPersistenceAdapter {
+public class VotacionesPersistenceAdapter implements ICastVoteRepository,
+    ICloseAndTallyRepository, IConsultParticipationRepository {
   private final ElectoralRegistrationJpaRepository registrations;
   private final VoterParticipationJpaRepository participation;
   private final BallotJpaRepository ballots;
   private final BallotSelectionJpaRepository selections;
-  private final EntityManager entityManager;
 
   public VotacionesPersistenceAdapter(
       ElectoralRegistrationJpaRepository registrations,
       VoterParticipationJpaRepository participation,
       BallotJpaRepository ballots,
-      BallotSelectionJpaRepository selections,
-      EntityManager entityManager) {
+      BallotSelectionJpaRepository selections) {
     this.registrations = registrations;
     this.participation = participation;
     this.ballots = ballots;
     this.selections = selections;
-    this.entityManager = entityManager;
   }
 
-  @Transactional(readOnly = true)
-  public Optional<ElectoralRegistrationJpaEntity> findRegistration(Long electionId, Long userId) {
-    return registrations.findByElectionIdAndUserId(electionId, userId);
-  }
-
-  @Transactional(readOnly = true)
-  public List<ElectoralRegistrationJpaEntity> findRegistrationsByElection(Long electionId) {
-    return registrations.findByElectionId(electionId);
-  }
-
-  @Transactional(readOnly = true)
-  public List<ElectoralRegistrationJpaEntity> findRegistrationsByTable(
-      Long electionId, Long electoralTableId) {
-    return registrations.findByElectionIdAndElectoralTableId(electionId, electoralTableId);
-  }
-
-  @Transactional(readOnly = true)
-  public List<ElectoralRegistrationJpaEntity> findRegistrationsByMunicipality(
-      Long electionId, String municipalityCode) {
-    return registrations.findByElectionIdAndMunicipalityCode(electionId, municipalityCode);
-  }
-
-  @Transactional
-  public Optional<ElectoralRegistrationJpaEntity> registerIfTableHasCapacity(
-      ElectoralRegistrationJpaEntity registration, int capacity) {
-    if (capacity < 1) {
-      return Optional.empty();
-    }
-
-    entityManager
-        .createNativeQuery("select pg_advisory_xact_lock(cast(:tableId as bigint))")
-        .setParameter("tableId", registration.getElectoralTableId())
-        .getSingleResult();
-
-    long registeredCount =
-        registrations.countByElectionIdAndElectoralTableId(
-            registration.getElectionId(), registration.getElectoralTableId());
-    if (registeredCount >= capacity) {
-      return Optional.empty();
-    }
-    return Optional.of(registrations.save(registration));
-  }
-
+  @Override
   @Transactional(readOnly = true)
   public boolean hasVoterParticipated(Long electionId, Long userId) {
     return participation.existsByElectionIdAndUserId(electionId, userId);
   }
 
-  @Transactional(readOnly = true)
-  public Optional<VoterParticipationJpaEntity> findParticipation(Long electionId, Long userId) {
-    return participation.findByElectionIdAndUserId(electionId, userId);
-  }
-
-  @Transactional(readOnly = true)
-  public long countParticipation(Long electionId) {
-    return participation.countByElectionId(electionId);
-  }
-
-  @Transactional(readOnly = true)
-  public long countParticipationByTable(Long electionId, Long electoralTableId) {
-    return participation.countByElectionIdAndElectoralTableId(electionId, electoralTableId);
-  }
-
+  @Override
   @Transactional
-  public BallotJpaEntity saveParticipationAndBallot(
-      VoterParticipationJpaEntity voterParticipation, BallotJpaEntity ballot) {
-    participation.save(voterParticipation);
-    return ballots.save(ballot);
+  public void saveParticipationAndAnonymousBallot(
+      VoterParticipationData participationData,
+      String municipalityCode,
+      List<BallotSelectionData> selectionData) {
+    VoterParticipationJpaEntity participationEntity = new VoterParticipationJpaEntity();
+    participationEntity.setElectionId(participationData.electionId());
+    participationEntity.setUserId(participationData.userId());
+    participationEntity.setElectoralTableId(participationData.electoralTableId());
+    participationEntity.setVotedAt(participationData.votedAt());
+    participation.saveAndFlush(participationEntity);
+
+    BallotJpaEntity ballot = new BallotJpaEntity();
+    ballot.setElectionId(participationData.electionId());
+    ballot.setMunicipalityCode(municipalityCode);
+    for (BallotSelectionData selectionDataItem : selectionData) {
+      BallotSelectionJpaEntity selection = new BallotSelectionJpaEntity();
+      selection.setPublicOffice(selectionDataItem.publicOffice().name());
+      selection.setCandidacyId(selectionDataItem.candidacyId());
+      selection.setBlank(selectionDataItem.blank());
+      ballot.addSelection(selection);
+    }
+    ballots.saveAndFlush(ballot);
   }
 
+  @Override
   @Transactional(readOnly = true)
-  public List<BallotJpaEntity> findBallots(Long electionId) {
-    return ballots.findByElectionId(electionId);
+  public List<ParticipationCountData> findParticipationCounts(Long electionId) {
+    return registrations.findParticipationCounts(electionId).stream()
+        .map(row -> new ParticipationCountData(
+            row.getDepartmentCode(), row.getMunicipalityCode(),
+            row.getRegisteredVoters(), row.getParticipants()))
+        .toList();
   }
 
+  @Override
   @Transactional(readOnly = true)
-  public List<BallotSelectionJpaEntity> findSelections(Long ballotId) {
-    return selections.findByBallot_Id(ballotId);
+  public List<BallotSelectionCountData> findSelectionCounts(Long electionId) {
+    return selections.tallyByElectionId(electionId).stream()
+        .map(row -> new BallotSelectionCountData(
+            row.getMunicipalityCode(), PublicOffice.valueOf(row.getPublicOffice()),
+            row.getCandidacyId(), Boolean.TRUE.equals(row.getBlank()), row.getVoteCount()))
+        .toList();
   }
 
+  @Override
   @Transactional(readOnly = true)
-  public List<BallotSelectionTallyProjection> tallySelections(Long electionId) {
-    return selections.tallyByElectionId(electionId);
-  }
-
-  @Transactional(readOnly = true)
-  public long countBallots(Long electionId) {
+  public long countAcceptedBallots(Long electionId) {
     return ballots.countByElectionId(electionId);
   }
 
+  @Override
   @Transactional(readOnly = true)
-  public long countBallotsByMunicipality(Long electionId, String municipalityCode) {
+  public long countAcceptedBallotsByMunicipality(Long electionId, String municipalityCode) {
     return ballots.countByElectionIdAndMunicipalityCode(electionId, municipalityCode);
   }
 }

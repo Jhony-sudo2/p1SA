@@ -36,7 +36,7 @@ public class ChangeElectionStateUseCase {
 
   @Transactional
   public ChangeElectionStateResult execute(ChangeElectionStateCommand command) {
-    ElectionData current = electionRepository.findElectionByCode(command.electionCode())
+    ElectionData current = electionRepository.findElectionByCodeForUpdate(command.electionCode())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
     ElectionState next = nextState(current.state());
     OffsetDateTime evaluationDate = command.evaluationDate();
@@ -62,9 +62,11 @@ public class ChangeElectionStateUseCase {
       require(evaluationDate.isBefore(current.endDate()), "Election end time has already passed");
     } else if (current.state() == ElectionState.ABIERTA) {
       require(!evaluationDate.isBefore(current.endDate()), "Election end time has not arrived");
-      resultsPort.closeAndTally(current.id());
+      resultsPort.closeAndTally(current.id(), evaluationDate);
     } else if (current.state() == ElectionState.CERRADA) {
-      resultsPort.publishFinalResults(current.id());
+      require(!evaluationDate.isBefore(current.endDate()),
+          "Final results cannot be published before the election ends");
+      resultsPort.publishFinalResults(current.id(), evaluationDate);
     }
     ElectionData updated = new ElectionData(current.id(), current.code(), current.name(),
         current.partyRegistrationDeadline(), current.candidacyRegistrationDeadline(),

@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class UserRegisterUseCaseTest {
   private static final String CUI = "1234567890123";
   private static final String EMAIL = "person@example.com";
+  private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 1, 1);
 
   @Mock private IUserRepository userRepository;
   @Mock private IPasswordHasher passwordHasher;
@@ -45,8 +46,8 @@ class UserRegisterUseCaseTest {
     when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
     when(renapService.findCitizenByCui(CUI)).thenReturn(Optional.of(citizen));
     when(passwordHasher.hash("secret")).thenReturn("hashed-secret");
-    when(userRepository.save(new User(null, CUI, EMAIL, "Ana Maria", "Perez Lopez", "hashed-secret")))
-        .thenReturn(new User(12L, CUI, EMAIL, "Ana Maria", "Perez Lopez", "hashed-secret"));
+    when(userRepository.save(new User(null, CUI, EMAIL, "Ana Maria", "Perez Lopez", "hashed-secret", BIRTH_DATE)))
+        .thenReturn(new User(12L, CUI, EMAIL, "Ana Maria", "Perez Lopez", "hashed-secret", BIRTH_DATE));
 
     UserRegisterResult result = useCase.handle(command);
 

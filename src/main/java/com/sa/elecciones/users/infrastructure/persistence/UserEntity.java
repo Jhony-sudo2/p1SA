@@ -1,5 +1,6 @@
 package com.sa.elecciones.users.infrastructure.persistence;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -45,6 +46,9 @@ public class UserEntity implements UserDetails {
 
   @Column(nullable = false)
   private boolean isActive;
+
+  @Column(nullable = false)
+  private LocalDate birthDate;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)

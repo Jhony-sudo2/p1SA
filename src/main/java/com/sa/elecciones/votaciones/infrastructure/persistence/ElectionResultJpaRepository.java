@@ -15,10 +15,15 @@ public interface ElectionResultJpaRepository extends JpaRepository<ElectionResul
   List<ElectionResultJpaEntity> findByElectionIdAndPublicationState(
       Long electionId, String publicationState);
 
+  List<ElectionResultJpaEntity> findByElectionIdAndScopeAndScopeCodeOrderByPublicOfficeAsc(
+      Long electionId, String scope, String scopeCode);
+
   Optional<ElectionResultJpaEntity> findByElectionIdAndPublicOfficeAndScopeAndScopeCode(
       Long electionId, String publicOffice, String scope, String scopeCode);
 
   boolean existsByElectionIdAndPublicationState(Long electionId, String publicationState);
+
+  long countByElectionIdAndPublicationState(Long electionId, String publicationState);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(

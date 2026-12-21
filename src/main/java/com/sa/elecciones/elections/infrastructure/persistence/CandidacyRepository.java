@@ -12,6 +12,9 @@ public interface CandidacyRepository extends JpaRepository<CandidacyEntity, Long
 
   List<CandidacyEntity> findByElection_CodeOrderByCreatedAtDesc(String electionCode);
 
+  List<CandidacyEntity> findByElection_IdAndStateOrderByPublicOfficeAscMunicipalityCodeAscIdAsc(
+      Long electionId, PoliticalState state);
+
   List<CandidacyEntity> findAllByOrderByCreatedAtDesc();
 
   @Query("select count(c) > 0 from CandidacyEntity c where c.election.id = :electionId "

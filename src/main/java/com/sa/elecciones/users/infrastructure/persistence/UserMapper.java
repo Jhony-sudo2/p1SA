@@ -1,5 +1,6 @@
 package com.sa.elecciones.users.infrastructure.persistence;
 
+import com.sa.elecciones.users.application.model.UserModel;
 import com.sa.elecciones.users.domain.User;
 import java.time.LocalDateTime;
 
@@ -27,6 +28,16 @@ final class UserMapper {
         userEntity.getEmail(),
         userEntity.getName(),
         userEntity.getLastName(),
-        userEntity.getPassword());
+        userEntity.getPassword(),
+        userEntity.getBirthDate());
+  }
+
+  static UserModel toModel(UserEntity userEntity) {
+    return new UserModel(
+        userEntity.getId(),
+        userEntity.getCui(),
+        userEntity.isActive(),
+        userEntity.getEmail(),
+        userEntity.getBirthDate());
   }
 }

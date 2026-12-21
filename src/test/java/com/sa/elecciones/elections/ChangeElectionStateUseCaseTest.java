@@ -66,7 +66,7 @@ class ChangeElectionStateUseCaseTest {
     verify(electionRepository).saveElection(electionCaptor.capture());
     assertEquals(ElectionState.ABIERTA, electionCaptor.getValue().state());
     assertEquals(ELECTION_START, electionCaptor.getValue().updatedAt());
-    verify(resultsPort, never()).closeAndTally(any());
+    verify(resultsPort, never()).closeAndTally(any(), any());
   }
 
   @Test
@@ -88,7 +88,7 @@ class ChangeElectionStateUseCaseTest {
 
     useCase.execute(command(ELECTION_END));
 
-    verify(resultsPort).closeAndTally(1L);
+    verify(resultsPort).closeAndTally(1L, ELECTION_END);
     ArgumentCaptor<ElectionChangeData> changeCaptor = ArgumentCaptor.forClass(ElectionChangeData.class);
     verify(changeRepository).saveElectionChange(changeCaptor.capture());
     assertEquals(ELECTION_END, changeCaptor.getValue().changedAt());
@@ -127,8 +127,37 @@ class ChangeElectionStateUseCaseTest {
     verify(candidacyRepository, never()).hasApprovedOffice(1L, PublicOffice.ALCALDIA, "0101");
   }
 
+  @Test
+  void closedElectionPublishesFinalResultsWithSubmittedDate() {
+    givenCurrentState(ElectionState.CERRADA);
+    when(electionRepository.saveElection(any(ElectionData.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    useCase.execute(command(ELECTION_END.plusMinutes(10)));
+
+    verify(resultsPort).publishFinalResults(1L, ELECTION_END.plusMinutes(10));
+    ArgumentCaptor<ElectionData> electionCaptor = ArgumentCaptor.forClass(ElectionData.class);
+    verify(electionRepository).saveElection(electionCaptor.capture());
+    assertEquals(ElectionState.PUBLICADA, electionCaptor.getValue().state());
+    assertEquals(ELECTION_END.plusMinutes(10), electionCaptor.getValue().updatedAt());
+  }
+
+  @Test
+  void closedElectionCannotPublishFinalResultsBeforeElectionEnds() {
+    givenCurrentState(ElectionState.CERRADA);
+
+    assertThrows(ElectionConflictException.class,
+        () -> useCase.execute(command(ELECTION_END.minusSeconds(1))));
+
+    verify(resultsPort, never()).publishFinalResults(any(), any());
+    verify(electionRepository, never()).saveElection(any(ElectionData.class));
+  }
+
   private void givenCurrentState(ElectionState state) {
-    when(electionRepository.findElectionByCode(ELECTION_CODE)).thenReturn(Optional.of(election(state)));
+    when(electionRepository.findElectionByCodeForUpdate(ELECTION_CODE))
+        .thenReturn(Optional.of(election(state)));
   }
 
   private ChangeElectionStateCommand command(OffsetDateTime evaluationDate) {
