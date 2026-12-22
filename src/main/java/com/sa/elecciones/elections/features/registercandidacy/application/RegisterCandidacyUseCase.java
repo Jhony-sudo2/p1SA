@@ -21,7 +21,6 @@ import com.sa.elecciones.users.application.api.IUserLookUp;
 import com.sa.elecciones.users.application.model.UserModel;
 import java.time.OffsetDateTime;
 import java.time.Period;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
