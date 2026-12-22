@@ -1,15 +1,68 @@
-@baseUrl = http://localhost:8080/api
-@representativeToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjQsImN1aSI6IjAwMTAwNDM4NjA5MDUiLCJyb2xlcyI6WyJST0xFX1VTRVIiXSwic3ViIjoiY2l1ZGFkYW5vQGV4YW1wbGUuY29tIiwiaWF0IjoxNzk3ODgzMDk5LCJleHAiOjE3OTc4ODY2OTl9.7-Plms4SjzQUiiUAIhqjGt1qYw9cvhMBmK8a2LRLlig
-@reviewerToken = REPLACE_WITH_REVIEWER_TOKEN
-@electionCode = ELEC-2027
-@partyId = REPLACE_WITH_PARTY_ID_FROM_RESPONSE
-@presidentialCandidacyId = REPLACE_WITH_PRESIDENTIAL_CANDIDACY_ID
-@mayoralCandidacyId = REPLACE_WITH_MAYORAL_CANDIDACY_ID
-@presidentialCui = 0100155920907
-@mayoralCui = 0100175410908
-@municipalityCode = 0101
+# Flujo de revision de partidos y candidaturas (seccion 4 del enunciado).
+#
+#   (nueva solicitud) -> PENDIENTE   Representante  dentro del plazo
+#   PENDIENTE -> APROBADO            Revisor        eleccion en CONFIGURACION
+#   PENDIENTE -> OBSERVADO           Revisor        motivo obligatorio
+#   PENDIENTE -> RECHAZADO           Revisor        motivo obligatorio
+#   OBSERVADO -> PENDIENTE           Representante  correccion dentro del plazo
+#
+# Una solicitud PENDIENTE se puede aprobar directamente; la correccion solo aplica
+# cuando el revisor la OBSERVA. Los IDs se capturan con "# @name" (REST Client),
+# no hay que copiarlos a mano.
 
-### Registrar partido (multipart). Requiere usuario autenticado.
+@baseUrl = http://localhost:8080/api
+@reviewerCui = 1234567894561
+@reviewerPassword = CAMBIAR_POR_INITIAL_REVIEWER_1_PASSWORD
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@electionCode = ELEC-2027
+@representativeCui = 0010043860905
+@representativePassword = hola123456
+@presidentialCui = 0100155920907
+@mayoralCui = 0100292350914
+@municipalityCode = 0905
+
+### 0. Login del representante. Debe ser un ciudadano (ROLE_USER): el partido lo registra un ciudadano.
+# @name representativeLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{representativeCui}}",
+  "password": "{{representativePassword}}"
+}
+
+@representativeToken = {{representativeLogin.response.body.$.token}}
+@reviewerToken = {{reviewerLogin.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+@partyId = {{registerParty.response.body.$.id}}
+@presidentialCandidacyId = {{registerPresidential.response.body.$.id}}
+@mayoralCandidacyId = {{registerMayoral.response.body.$.id}}
+
+# ============================ PARTIDO ============================
+
+### 0B. Login del revisor -> 200
+# @name reviewerLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{reviewerCui}}",
+  "password": "{{reviewerPassword}}"
+}
+
+### 0C. Login del administrador (solo para el caso N5) -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 1. (nueva solicitud) -> PENDIENTE: registrar partido
+# @name registerParty
 POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
 Authorization: Bearer {{representativeToken}}
 Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
@@ -42,15 +95,19 @@ Content-Disposition: form-data; name="evaluationDate"
 2027-01-10T12:00:00-06:00
 --ElectionFlowBoundary--
 
-### Consultar partidos propios
+### 2. Consultar partidos propios con su historial
 GET {{baseUrl}}/v1/parties/mine
 Authorization: Bearer {{representativeToken}}
 
-### Revisor observa el partido; copiar el id de la respuesta a @partyId
+### 3A. PENDIENTE -> APROBADO: el revisor aprueba directamente (sin correccion)
+POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=APROBAR&evaluationDate=2027-01-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 3B. (alternativa a 3A) PENDIENTE -> OBSERVADO con motivo
 POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=OBSERVAR&reason=Falta%20documentacion&evaluationDate=2027-01-10T13:00:00-06:00
 Authorization: Bearer {{reviewerToken}}
 
-### Corregir partido observado con archivos nuevos
+### 3B.1 OBSERVADO -> PENDIENTE: el representante corrige y reenvia
 PUT {{baseUrl}}/v1/parties/{{partyId}}
 Authorization: Bearer {{representativeToken}}
 Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
@@ -83,11 +140,14 @@ Content-Disposition: form-data; name="evaluationDate"
 2027-01-11T12:00:00-06:00
 --ElectionFlowBoundary--
 
-### Revisor aprueba el partido corregido
+### 3B.2 PENDIENTE -> APROBADO tras la correccion
 POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=APROBAR&evaluationDate=2027-01-12T12:00:00-06:00
 Authorization: Bearer {{reviewerToken}}
 
-### Registrar candidatura presidencial del partido aprobado
+# ===================== CANDIDATURA PRESIDENCIAL =====================
+
+### 4. (nueva solicitud) -> PENDIENTE: candidatura presidencial (sin municipio)
+# @name registerPresidential
 POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies
 Authorization: Bearer {{representativeToken}}
 Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
@@ -116,48 +176,14 @@ Content-Disposition: form-data; name="evaluationDate"
 2027-02-10T12:00:00-06:00
 --ElectionFlowBoundary--
 
-### Consultar candidaturas propias
-GET {{baseUrl}}/v1/candidacies/mine
-Authorization: Bearer {{representativeToken}}
-
-### Revisor observa la candidatura presidencial
-POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=OBSERVAR&reason=Revisar%20documento&evaluationDate=2027-02-10T13:00:00-06:00
+### 5. PENDIENTE -> APROBADO: aprobacion directa de la presidencial
+POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-10T13:00:00-06:00
 Authorization: Bearer {{reviewerToken}}
 
-### Corregir candidatura observada
-PUT {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}
-Authorization: Bearer {{representativeToken}}
-Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+# ====================== CANDIDATURA MUNICIPAL ======================
 
---ElectionFlowBoundary
-Content-Disposition: form-data; name="candidateCui"
-
-{{presidentialCui}}
---ElectionFlowBoundary
-Content-Disposition: form-data; name="publicOffice"
-
-PRESIDENCIA
---ElectionFlowBoundary
-Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
-Content-Type: image/png
-
-< ./assets/sample-candidate-photo.png
---ElectionFlowBoundary
-Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
-Content-Type: application/pdf
-
-< ./assets/sample-legal-document.pdf
---ElectionFlowBoundary
-Content-Disposition: form-data; name="evaluationDate"
-
-2027-02-11T12:00:00-06:00
---ElectionFlowBoundary--
-
-### Revisor aprueba candidatura presidencial corregida
-POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T12:00:00-06:00
-Authorization: Bearer {{reviewerToken}}
-
-### Registrar candidatura municipal con CUI habilitado del municipio indicado
+### 6. (nueva solicitud) -> PENDIENTE: candidatura a alcaldia (municipio obligatorio, con centro)
+# @name registerMayoral
 POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies
 Authorization: Bearer {{representativeToken}}
 Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
@@ -190,6 +216,160 @@ Content-Disposition: form-data; name="evaluationDate"
 2027-02-10T12:00:00-06:00
 --ElectionFlowBoundary--
 
-### Revisor aprueba candidatura municipal
-POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T13:00:00-06:00
+### 7A. PENDIENTE -> APROBADO: aprobacion directa de la municipal
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-10T13:00:00-06:00
 Authorization: Bearer {{reviewerToken}}
+
+### 7B. (alternativa a 7A) PENDIENTE -> OBSERVADO con motivo
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=OBSERVAR&reason=Revisar%20documento&evaluationDate=2027-02-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 7B.1 OBSERVADO -> PENDIENTE: el representante corrige la candidatura municipal
+PUT {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{mayoralCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+{{municipalityCode}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-11T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### 7B.2 PENDIENTE -> APROBADO tras la correccion
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T12:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 7C. (alternativa a 7A/7B) PENDIENTE -> RECHAZADO con motivo (estado final)
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=RECHAZAR&reason=Documento%20legal%20invalido&evaluationDate=2027-02-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 8. Consultar candidaturas propias con su historial de revisiones
+GET {{baseUrl}}/v1/candidacies/mine
+Authorization: Bearer {{representativeToken}}
+
+# ========================= CASOS NEGATIVOS =========================
+
+### N1. 409: revisar otra vez una solicitud ya aprobada (APROBADO es final)
+POST {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-12T14:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### N2. 409: corregir una candidatura que no esta OBSERVADA
+PUT {{baseUrl}}/v1/candidacies/{{presidentialCandidacyId}}
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{presidentialCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-11T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### N3. 400: observar sin motivo
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=OBSERVAR&evaluationDate=2027-02-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### N4. 409: el representante no puede postularse a si mismo
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies
+Authorization: Bearer {{representativeToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{representativeCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-10T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### N5. 403: un administrador no puede registrar un partido (solo ciudadanos)
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido de demostracion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PDD
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551234
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-10T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### N6. 403: un ciudadano no puede revisar solicitudes
+POST {{baseUrl}}/v1/parties/{{partyId}}/review?decision=APROBAR&evaluationDate=2027-01-10T13:00:00-06:00
+Authorization: Bearer {{representativeToken}}

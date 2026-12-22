@@ -81,6 +81,29 @@ class GlobalExceptionHandlerTest {
     assertProblem(result, HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
   }
 
+  @Test
+  void keepsSpringMvcRoutingStatusesInsteadOfReturning500() {
+    assertProblem(handler.handleSpringMvcError(
+            new org.springframework.web.servlet.resource.NoResourceFoundException(
+                org.springframework.http.HttpMethod.GET, "/api/actuator/health", "actuator/health"),
+            request),
+        HttpStatus.NOT_FOUND, "Not Found");
+    assertProblem(handler.handleSpringMvcError(
+            new org.springframework.web.HttpRequestMethodNotSupportedException("DELETE"), request),
+        HttpStatus.METHOD_NOT_ALLOWED, "Method Not Allowed");
+    assertProblem(handler.handleSpringMvcError(
+            new org.springframework.web.bind.MissingServletRequestParameterException("fileId", "String"),
+            request),
+        HttpStatus.BAD_REQUEST, "Bad Request");
+    assertProblem(handler.handleSpringMvcError(new IllegalStateException("not an ErrorResponse"), request),
+        HttpStatus.BAD_REQUEST, "Bad Request");
+    org.springframework.web.method.annotation.MethodArgumentTypeMismatchException mismatch =
+        new org.springframework.web.method.annotation.MethodArgumentTypeMismatchException(
+            "abc", Long.class, "electionId", null, null);
+    assertProblem(handler.handleTypeMismatch(mismatch, request),
+        HttpStatus.BAD_REQUEST, "Invalid value for parameter electionId");
+  }
+
   private void assertProblem(ResponseEntity<ProblemDetail> response, HttpStatus status,
       String detail) {
     assertEquals(status, response.getStatusCode());

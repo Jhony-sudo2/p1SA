@@ -1,10 +1,17 @@
+# Flujo de usuarios: autorregistro con CUI validado en RENAP, login y perfil.
+# Cada titulo indica el codigo HTTP esperado. El token se captura con "# @name".
+# RENAP puede presentar fallos o demoras aleatorias (503/504): si ocurre, vuelve a ejecutar.
+
 @baseUrl = http://localhost:8080/api
 @cui = 0010043860905
-@email = ciudadano@example.com
+@email = ciudadano.x@example.com
 @password = hola123456
-@citizenToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjQsImN1aSI6IjAwMTAwNDM4NjA5MDUiLCJyb2xlcyI6WyJST0xFX1VTRVIiXSwic3ViIjoiY2l1ZGFkYW5vQGV4YW1wbGUuY29tIiwiaWF0IjoxNzk3ODgzMDk5LCJleHAiOjE3OTc4ODY2OTl9.7-Plms4SjzQUiiUAIhqjGt1qYw9cvhMBmK8a2LRLlig
+# CUI reservados de RENAP entregados por el curso (fallo deterministico y demora).
+@renapFailureCui = CAMBIAR_POR_CUI_RESERVADO_DE_FALLO
+@renapTimeoutCui = CAMBIAR_POR_CUI_RESERVADO_DE_DEMORA
+@citizenToken = {{citizenLogin.response.body.$.token}}
 
-### Registrar usuario y validar el CUI con RENAP
+### 1. Registrar usuario y validar el CUI con RENAP (409 si el perfil demo ya lo precargo) -> 201/409
 POST {{baseUrl}}/v1/users
 Content-Type: application/json
 
@@ -14,7 +21,8 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-### Iniciar sesion con el usuario recien creado
+### 2. Iniciar sesion con CUI y contrasena -> 200
+# @name citizenLogin
 POST {{baseUrl}}/v1/login
 Content-Type: application/json
 
@@ -23,6 +31,70 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-### Consultar perfil propio; copia el token de login en @citizenToken
+### 3. Consultar perfil propio -> 200
 GET {{baseUrl}}/v1/users/profile
 Authorization: Bearer {{citizenToken}}
+
+# ============================== CASOS NEGATIVOS ==============================
+
+### N1. Una cuenta por CUI: CUI ya registrado -> 409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{cui}}",
+  "email": "otro.correo@example.com",
+  "password": "{{password}}"
+}
+
+### N2. CUI inexistente en RENAP -> 400
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "0000000000000",
+  "email": "inexistente@example.com",
+  "password": "{{password}}"
+}
+
+### N3. Campos obligatorios vacios -> 400 con detalle por campo
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "",
+  "email": "",
+  "password": ""
+}
+
+### N4. Login con contrasena incorrecta -> 401
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{cui}}",
+  "password": "incorrecta123"
+}
+
+### N5. Perfil sin token -> 401
+GET {{baseUrl}}/v1/users/profile
+
+### N6. Fallo controlado de RENAP (CUI reservado) -> 502/503 Problem Details, sin crear la cuenta
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{renapFailureCui}}",
+  "email": "renap.fallo@example.com",
+  "password": "{{password}}"
+}
+
+### N7. Demora de RENAP (CUI reservado) -> 504 dentro de RENAP_READ_TIMEOUT (8 s por defecto)
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{renapTimeoutCui}}",
+  "email": "renap.demora@example.com",
+  "password": "{{password}}"
+}

@@ -16,7 +16,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -82,6 +91,30 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ProblemDetail> handleIllegalArgument(
       IllegalArgumentException exception, HttpServletRequest request) {
     return respond(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler({
+      NoResourceFoundException.class,
+      HttpRequestMethodNotSupportedException.class,
+      HttpMediaTypeNotSupportedException.class,
+      HttpMediaTypeNotAcceptableException.class,
+      ServletRequestBindingException.class,
+      MissingServletRequestPartException.class,
+      MaxUploadSizeExceededException.class})
+  public ResponseEntity<ProblemDetail> handleSpringMvcError(
+      Exception exception, HttpServletRequest request) {
+    // Errores de enrutamiento y de enlace de Spring MVC: conservan su estado HTTP (404, 405, 415...).
+    HttpStatus status = exception instanceof ErrorResponse errorResponse
+        ? HttpStatus.resolve(errorResponse.getStatusCode().value())
+        : null;
+    HttpStatus resolved = status == null ? HttpStatus.BAD_REQUEST : status;
+    return respond(resolved, resolved.getReasonPhrase(), request);
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ProblemDetail> handleTypeMismatch(
+      MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+    return respond(HttpStatus.BAD_REQUEST, "Invalid value for parameter " + exception.getName(), request);
   }
 
   @ExceptionHandler(Exception.class)

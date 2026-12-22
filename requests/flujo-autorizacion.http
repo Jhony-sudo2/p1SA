@@ -1,12 +1,20 @@
+# Flujo de autorizacion: 200 con el rol correcto, 401 sin token o token invalido y
+# 403 cuando el rol no tiene permiso. Todas las respuestas de error usan Problem Details.
+# Los tokens se capturan con "# @name"; ajusta las credenciales a los valores de tu .env.
+
 @baseUrl = http://localhost:8080/api
 @adminCui = 1234567894567
 @adminPassword = admin123456
-@citizenCui = REPLACE_WITH_REGISTERED_CITIZEN_CUI
-@citizenPassword = REPLACE_WITH_CITIZEN_PASSWORD
-@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjEsImN1aSI6IjEyMzQ1Njc4OTQ1NjciLCJyb2xlcyI6WyJST0xFX0FETUlOIl0sInN1YiI6ImFkbWluQGFkbWluLmNvbSIsImlhdCI6MTc5Nzg4MTQyNSwiZXhwIjoxNzk3ODg1MDI1fQ.EeEmYZi9mGmfi4659y0Qb9xMNDfs4TZ7KUnOqqikn0I
-@citizenToken = REPLACE_WITH_CITIZEN_TOKEN_FROM_LOGIN
+@reviewerCui = 1234567894561
+@reviewerPassword = CAMBIAR_POR_INITIAL_REVIEWER_1_PASSWORD
+@citizenCui = 0010043860905
+@citizenPassword = hola123456
+@adminToken = {{adminLogin.response.body.$.token}}
+@reviewerToken = {{reviewerLogin.response.body.$.token}}
+@citizenToken = {{citizenLogin.response.body.$.token}}
 
-### 1. Obtener token de administrador; copiar el campo token a @adminToken
+### 1. Token de administrador -> 200
+# @name adminLogin
 POST {{baseUrl}}/v1/login
 Content-Type: application/json
 
@@ -15,7 +23,18 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-### 2. Obtener token de ciudadano; copiar el campo token a @citizenToken
+### 2. Token de revisor -> 200
+# @name reviewerLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{reviewerCui}}",
+  "password": "{{reviewerPassword}}"
+}
+
+### 3. Token de ciudadano -> 200
+# @name citizenLogin
 POST {{baseUrl}}/v1/login
 Content-Type: application/json
 
@@ -24,13 +43,40 @@ Content-Type: application/json
   "password": "{{citizenPassword}}"
 }
 
-### 3. Acceso válido como administrador: se espera HTTP 200
+### 4. Acceso valido como administrador -> 200
 GET {{baseUrl}}/v1/notifications?page=0&size=20
 Authorization: Bearer {{adminToken}}
 
-### 4. Sin token: se espera HTTP 401
+### 5. Sin token -> 401
 GET {{baseUrl}}/v1/notifications?page=0&size=20
 
-### 5. Token válido sin permiso administrativo: se espera HTTP 403
+### 6. Token invalido -> 401
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer token-invalido
+
+### 7. Ciudadano sin permiso administrativo -> 403
 GET {{baseUrl}}/v1/notifications?page=0&size=20
 Authorization: Bearer {{citizenToken}}
+
+### 8. Revisor sin permiso administrativo -> 403
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
+### 9. Ciudadano no puede cambiar el estado de la eleccion -> 403
+PATCH {{baseUrl}}/v1/elections/ELEC-2027/state
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-16T09:00:00-06:00"
+}
+
+### 10. Ciudadano no puede revisar solicitudes -> 403
+POST {{baseUrl}}/v1/parties/1/review?decision=APROBAR&evaluationDate=2027-01-10T13:00:00-06:00
+Authorization: Bearer {{citizenToken}}
+
+### 11. Endpoint publico sin token: catalogo de candidaturas -> 200
+GET {{baseUrl}}/v1/elections/ELEC-2027/catalog?page=0&size=20
+
+### 12. Ruta inexistente publica -> 404 Problem Details
+GET {{baseUrl}}/ruta-inexistente

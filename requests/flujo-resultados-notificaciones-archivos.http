@@ -1,35 +1,160 @@
-@baseUrl = http://localhost:8080/api
-@adminToken = REPLACE_WITH_ADMIN_TOKEN
-@representativeToken = REPLACE_WITH_REPRESENTATIVE_TOKEN
-@electionId = REPLACE_WITH_ELECTION_ID
-@publicFileId = REPLACE_WITH_APPROVED_LOGO_FILE_ID
-@privateFileId = REPLACE_WITH_PARTY_OR_CANDIDACY_DOCUMENTATION_FILE_ID
+# Flujo de resultados, notificaciones y archivos.
+#   Resultados preliminares: eleccion CERRADA (flujo-elecciones.http paso 8)
+#   Resultados definitivos y PDF: eleccion PUBLICADA (flujo-elecciones.http paso 9)
+#   Archivos: logotipo y fotografia son publicos solo cuando la solicitud esta APROBADA;
+#             la documentacion es privada (representante, revisores y administrador).
 
-### Publicar resultados preliminares despues del cierre y conteo
+@baseUrl = http://localhost:8080/api
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@representativeCui = 0010043860905
+@representativePassword = hola123456
+@otherCitizenCui = 0100292350914
+@otherCitizenPassword = hola123456
+@electionId = 1
+@departmentCode = 09
+@municipalityCode = 0905
+@adminToken = {{adminLogin.response.body.$.token}}
+@representativeToken = {{representativeLogin.response.body.$.token}}
+@otherCitizenToken = {{otherCitizenLogin.response.body.$.token}}
+@publicFileId = {{myParties.response.body.$[0].party.logoFileId}}
+@privateFileId = {{myParties.response.body.$[0].party.documentationFileId}}
+
+### 0A. Login del administrador -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 0B. Login del representante del partido -> 200
+# @name representativeLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{representativeCui}}",
+  "password": "{{representativePassword}}"
+}
+
+### 0C. Login de otro ciudadano (para el caso 403 de archivos) -> 200
+# @name otherCitizenLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{otherCitizenCui}}",
+  "password": "{{otherCitizenPassword}}"
+}
+
+# ============================ RESULTADOS ============================
+
+### 1N. Un ciudadano no publica resultados -> 403
+POST {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary/publication
+Authorization: Bearer {{representativeToken}}
+Content-Type: application/json
+
+{
+  "publicationDate": "2027-06-01T18:30:00-06:00"
+}
+
+### 1. Publicar resultados preliminares despues del cierre y conteo -> 200
 POST {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary/publication
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "publicationDate": "2027-06-01T18:01:00-06:00"
+  "publicationDate": "2027-06-01T18:30:00-06:00"
 }
 
-### Consultar resultados preliminares nacionales
+### 2. Preliminares nacionales (publico) -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=NACIONAL&scopeCode=NACIONAL
 
-### Consultar resultados finales en JSON; requiere estado PUBLICADA
+### 3. Preliminares departamentales -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=DEPARTAMENTAL&scopeCode={{departmentCode}}
+
+### 4. Preliminares municipales (presidencia y alcaldia) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=MUNICIPAL&scopeCode={{municipalityCode}}
+
+### 4N. Ambito invalido -> 400
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=REGIONAL&scopeCode=X
+
+### 5N. Definitivos antes de pasar a PUBLICADA -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL
+
+### 6. Definitivos en JSON; requiere estado PUBLICADA -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL&format=JSON
 
-### Descargar resultados finales en PDF; requiere estado PUBLICADA
+### 7. Definitivos departamentales en JSON -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=DEPARTAMENTAL&scopeCode={{departmentCode}}
+
+### 8. Definitivos municipales en JSON por encabezado Accept -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=MUNICIPAL&scopeCode={{municipalityCode}}
+Accept: application/json
+
+### 9. Exportar definitivos a PDF por parametro format -> 200 application/pdf
 GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL&format=PDF
 
-### Administrador consulta el registro de notificaciones
+### 10. Exportar definitivos a PDF por negociacion de contenido (Accept) -> 200 application/pdf
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=DEPARTAMENTAL&scopeCode={{departmentCode}}
+Accept: application/pdf
+
+### 10N. Formato no soportado -> 400
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final
+Accept: text/csv
+
+# =========================== NOTIFICACIONES ===========================
+
+### 11. Bitacora completa de notificaciones -> 200
+GET {{baseUrl}}/v1/notifications?page=0&size=50
+Authorization: Bearer {{adminToken}}
+
+### 12. Notificaciones ENVIADA -> 200
 GET {{baseUrl}}/v1/notifications?status=ENVIADA&page=0&size=20
 Authorization: Bearer {{adminToken}}
 
-### Descargar logo aprobado publicamente
+### 13. Notificaciones FALLIDA (un fallo no revierte el tramite) -> 200
+GET {{baseUrl}}/v1/notifications?status=FALLIDA&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 14. Notificaciones de un destinatario -> 200
+GET {{baseUrl}}/v1/notifications?recipientEmail=ciudadano.x@example.com&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 14N. Tamano de pagina fuera de rango -> 400
+GET {{baseUrl}}/v1/notifications?page=0&size=500
+Authorization: Bearer {{adminToken}}
+
+# ============================== ARCHIVOS ==============================
+
+### 15. Partidos del representante (captura los IDs de archivos) -> 200
+# @name myParties
+GET {{baseUrl}}/v1/parties/mine
+Authorization: Bearer {{representativeToken}}
+
+### 16. Descargar logotipo de un partido aprobado sin token -> 200
 GET {{baseUrl}}/files?fileId={{publicFileId}}
 
-### Descargar documento privado propio
+### 17. Documentacion privada: la descarga su representante -> 200
 GET {{baseUrl}}/v1/files?fileId={{privateFileId}}
 Authorization: Bearer {{representativeToken}}
+
+### 18. Documentacion privada: la descarga el administrador -> 200
+GET {{baseUrl}}/v1/files?fileId={{privateFileId}}
+Authorization: Bearer {{adminToken}}
+
+### 18N. Documentacion privada sin token -> 401
+GET {{baseUrl}}/v1/files?fileId={{privateFileId}}
+
+### 19N. Documentacion privada por la ruta publica -> 404
+GET {{baseUrl}}/files?fileId={{privateFileId}}
+
+### 20N. Documentacion privada: otro ciudadano no puede descargarla -> 403
+GET {{baseUrl}}/v1/files?fileId={{privateFileId}}
+Authorization: Bearer {{otherCitizenToken}}
+
+### 21N. Archivo sin fileId -> 400
+GET {{baseUrl}}/files

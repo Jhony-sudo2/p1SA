@@ -29,7 +29,9 @@ services:
 
   app:
     build: .
-    image: elecciones-api:local
+    # Para arrancar desde Docker Hub: APP_IMAGE=<usuario>/elecciones-api:<version> en .env,
+    # luego `docker compose pull app` y `docker compose up -d --no-build`.
+    image: ${APP_IMAGE:-elecciones-api:local}
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,7 +42,11 @@ services:
       DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      DEMO_EMAIL_LOCAL: ${DEMO_EMAIL_LOCAL:-ciudadano.demo}
+      DEMO_EMAIL_DOMAIN: ${DEMO_EMAIL_DOMAIN:-example.com}
       RENAP_CLIENT_ID: ${RENAP_CLIENT_ID:-}
+      RENAP_READ_TIMEOUT: ${RENAP_READ_TIMEOUT:-8s}
       RENAP_CLIENT_SECRET: ${RENAP_CLIENT_SECRET:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}

@@ -29,6 +29,8 @@ import com.sa.elecciones.elections.features.registercandidacy.application.Regist
 import com.sa.elecciones.integrations.renap.api.Citizen;
 import com.sa.elecciones.integrations.renap.api.IRenap;
 import com.sa.elecciones.territories.application.api.ITerritoryService;
+import com.sa.elecciones.users.application.api.IUserLookUp;
+import com.sa.elecciones.users.application.model.UserModel;
 import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class RegisterCandidacyUseCaseTest {
   private static final String CANDIDATE_CUI = "1234567890123";
+  private static final String REPRESENTATIVE_CUI = "9876543210987";
 
   @Mock private IElectionRepository electionRepository;
   @Mock private IPartyRepository partyRepository;
@@ -50,6 +53,7 @@ class RegisterCandidacyUseCaseTest {
   @Mock private IRenap renap;
   @Mock private IFileStorage fileStorage;
   @Mock private IPollingStationRepository stationRepository;
+  @Mock private IUserLookUp userLookUp;
 
   @InjectMocks
   private RegisterCandidacyUseCase useCase;
@@ -58,6 +62,8 @@ class RegisterCandidacyUseCaseTest {
   void setUp() {
     lenient().when(electionRepository.findElectionByCode(ELECTION_CODE))
         .thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
+    lenient().when(userLookUp.findById(7L)).thenReturn(Optional.of(new UserModel(7L, REPRESENTATIVE_CUI,
+        true, "representante@example.com", LocalDate.of(1985, 5, 5))));
     lenient().when(partyRepository.findPartyById(10L)).thenReturn(Optional.of(party(PoliticalState.APROBADO)));
     lenient().when(renap.findCitizenByCui(CANDIDATE_CUI)).thenReturn(Optional.of(new Citizen(CANDIDATE_CUI,
         "Ana", "Lopez", LocalDate.of(1980, 1, 1), "01", "0101", true, EVALUATION_DATE)));
@@ -90,6 +96,19 @@ class RegisterCandidacyUseCaseTest {
         () -> useCase.execute(command(CANDIDACY_DEADLINE)));
 
     verify(partyRepository, never()).findPartyById(10L);
+    verify(renap, never()).findCitizenByCui(anyString());
+    verify(fileStorage, never()).store(anyString(), any(UploadedFile.class), anyBoolean());
+    verify(candidacyRepository, never()).saveCandidacy(any(CandidacyData.class));
+  }
+
+  @Test
+  void representativeCannotRegisterThemselvesAsCandidate() {
+    when(userLookUp.findById(7L)).thenReturn(Optional.of(new UserModel(7L, CANDIDATE_CUI, true,
+        "representante@example.com", LocalDate.of(1985, 5, 5))));
+
+    assertThrows(com.sa.elecciones.elections.application.exception.ElectionConflictException.class,
+        () -> useCase.execute(command(EVALUATION_DATE)));
+
     verify(renap, never()).findCitizenByCui(anyString());
     verify(fileStorage, never()).store(anyString(), any(UploadedFile.class), anyBoolean());
     verify(candidacyRepository, never()).saveCandidacy(any(CandidacyData.class));

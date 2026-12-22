@@ -1,0 +1,15 @@
+# Perfil de demostracion: activar con SPRING_PROFILES_ACTIVE=demo.
+# Agrega las migraciones de datos de demostracion (db/demo) a las migraciones del esquema:
+# cuentas de ciudadanos precargadas con contrasena ficticia versionable (hola123456).
+# Ninguna credencial de servicios externos vive aqui; siguen llegando por variables de entorno.
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration
+      - classpath:db/demo
+    placeholders:
+      # Correo de las cuentas demo: <local>+NN@<dominio>. Con un buzon de prueba propio
+      # (p. ej. DEMO_EMAIL_LOCAL=mi.prueba, DEMO_EMAIL_DOMAIN=gmail.com) las notificaciones
+      # llegan a ese buzon gracias al sufijo +NN.
+      demo_email_local: ${DEMO_EMAIL_LOCAL:ciudadano.demo}
+      demo_email_domain: ${DEMO_EMAIL_DOMAIN:example.com}

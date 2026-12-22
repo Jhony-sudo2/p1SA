@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,7 +33,8 @@ public class ConsultFinalResultsEndPoint {
 
   @GetMapping("/v1/elections/{electionId}/results/final")
   @Operation(summary = "Consultar resultados definitivos",
-      description = "Devuelve JSON o PDF mediante el parámetro format.")
+      description = "Devuelve JSON o PDF según el encabezado Accept (application/json o application/pdf). "
+          + "El parámetro opcional format (JSON o PDF) tiene prioridad sobre Accept.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Resultados definitivos consultados"),
       @ApiResponse(responseCode = "400", description = "Formato o ámbito inválido"),
@@ -44,9 +46,10 @@ public class ConsultFinalResultsEndPoint {
       @RequestParam(defaultValue = "NACIONAL") String scope,
       @Parameter(description = "Código de departamento o municipio", example = "NACIONAL")
       @RequestParam(defaultValue = "NACIONAL") String scopeCode,
-      @Parameter(description = "JSON o PDF", example = "JSON")
-      @RequestParam(defaultValue = "JSON") String format) {
-    String normalizedFormat = format == null ? "" : format.trim().toUpperCase(Locale.ROOT);
+      @Parameter(description = "Opcional: JSON o PDF. Si se omite se usa el encabezado Accept", example = "JSON")
+      @RequestParam(required = false) String format,
+      @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.ACCEPT, required = false) String accept) {
+    String normalizedFormat = resolveFormat(format, accept);
     if (!"JSON".equals(normalizedFormat) && !"PDF".equals(normalizedFormat)) {
       throw new IllegalArgumentException("Format must be JSON or PDF");
     }
@@ -68,5 +71,23 @@ public class ConsultFinalResultsEndPoint {
     return ResponseEntity.ok()
         .contentType(MediaType.APPLICATION_JSON)
         .body(Mapper.toResponse(useCaseResult));
+  }
+
+  private static String resolveFormat(String format, String accept) {
+    if (format != null && !format.isBlank()) {
+      return format.trim().toUpperCase(Locale.ROOT);
+    }
+    if (accept == null || accept.isBlank()) {
+      return "JSON";
+    }
+    for (MediaType mediaType : MediaType.parseMediaTypes(accept)) {
+      if (MediaType.APPLICATION_PDF.includes(mediaType) && !mediaType.isWildcardType()) {
+        return "PDF";
+      }
+      if (MediaType.APPLICATION_JSON.isCompatibleWith(mediaType)) {
+        return "JSON";
+      }
+    }
+    throw new IllegalArgumentException("Accept must be application/json or application/pdf");
   }
 }

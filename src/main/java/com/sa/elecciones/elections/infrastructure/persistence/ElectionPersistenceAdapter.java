@@ -435,6 +435,7 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
   }
 
   @Override
+  @Transactional(readOnly = true)
   public List<ElectoralTableData> findTablesByElectionIdAndMunicipalityCode(Long electionId, String municipalityCode) {
     List<ElectoralTableEntity> tablesList = tables.findByPollingStation_Election_IdAndPollingStation_MunicipalityCodeAndCapacityGreaterThanOrderByIdAsc(
         electionId, municipalityCode, 0);

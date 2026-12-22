@@ -1,9 +1,43 @@
-@baseUrl = http://localhost:8080/api
-@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjEsImN1aSI6IjEyMzQ1Njc4OTQ1NjciLCJyb2xlcyI6WyJST0xFX0FETUlOIl0sInN1YiI6ImFkbWluQGFkbWluLmNvbSIsImlhdCI6MTc5Nzg4MTQyNSwiZXhwIjoxNzk3ODg1MDI1fQ.EeEmYZi9mGmfi4659y0Qb9xMNDfs4TZ7KUnOqqikn0I
-@electionCode = ELEC-2027
-@electionId = 1
+# Flujo de la eleccion: crear, ajustar calendario y avanzar estados.
+#   CONFIGURACION -> PROGRAMADA  cierre de candidaturas + presidencia aprobada + cada centro con mesa
+#                                + alcaldia aprobada en cada municipio con centro
+#   PROGRAMADA    -> ABIERTA     hora igual o posterior al inicio de la jornada
+#   ABIERTA       -> CERRADA     hora igual o posterior al cierre (escrutinio automatico)
+#   CERRADA       -> PUBLICADA   preliminares publicados; se publican los definitivos
+# Las fechas viajan en evaluationDate. Ejecuta cada transicion cuando su comentario lo indique.
 
-### Crear eleccion. Ejecutar una sola vez para el codigo indicado.
+@baseUrl = http://localhost:8080/api
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@citizenCui = 0010043860905
+@citizenPassword = hola123456
+@electionCode = ELEC-2027
+@adminToken = {{adminLogin.response.body.$.token}}
+@citizenToken = {{citizenLogin.response.body.$.token}}
+@electionId = {{createElection.response.body.$.id}}
+
+### 0A. Login del administrador -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 0B. Login de un ciudadano (para los casos 403) -> 200
+# @name citizenLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1. Crear eleccion (ejecutar una sola vez para el codigo indicado) -> 201 CONFIGURACION
+# @name createElection
 POST {{baseUrl}}/v1/elections
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -19,7 +53,7 @@ Content-Type: application/json
   "evaluationDate": "2026-12-21T12:00:00-06:00"
 }
 
-### Actualizar calendario mientras la eleccion sigue en CONFIGURACION
+### 2. Actualizar calendario mientras la eleccion sigue en CONFIGURACION -> 200
 PUT {{baseUrl}}/v1/elections/{{electionCode}}/calendar
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -30,23 +64,60 @@ Content-Type: application/json
   "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
   "startDate": "2027-06-01T06:00:00-06:00",
   "endDate": "2027-06-01T18:00:00-06:00",
-  "evaluationDate": "2026-12-21T12:00:00-06:00"
+  "evaluationDate": "2026-12-22T09:00:00-06:00"
 }
 
-### Consultar catalogo aprobado; endpoint publico
+### 3. Catalogo publico de candidaturas aprobadas (sin token) -> 200
 GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog?state=APROBADO&page=0&size=20
 
-### Pasar de CONFIGURACION a PROGRAMADA despues del cierre del padron
-### Ejecutar despues de crear centros, mesas y candidaturas aprobadas.
+### 4. Catalogo filtrado por cargo y municipio -> 200
+GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog?office=ALCALDIA&municipalityCode=0905&page=0&size=20
+
+# ======================= TRANSICIONES DE ESTADO =======================
+
+### 5N. Programar antes del cierre de candidaturas -> 409
 PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "evaluationDate": "2027-03-16T00:00:00-06:00"
+  "evaluationDate": "2027-02-10T09:00:00-06:00"
 }
 
-### Pasar de PROGRAMADA a ABIERTA al inicio de la eleccion
+### 5. CONFIGURACION -> PROGRAMADA tras el cierre de candidaturas -> 200
+# Ejecutar despues de infraestructura y de aprobar presidencia y alcaldias.
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-16T09:00:00-06:00"
+}
+
+### 6N. Calendario congelado fuera de CONFIGURACION -> 409
+PUT {{baseUrl}}/v1/elections/{{electionCode}}/calendar
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-20T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2027-02-17T09:00:00-06:00"
+}
+
+### 7N. Abrir antes del inicio de la jornada -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T05:59:00-06:00"
+}
+
+### 7. PROGRAMADA -> ABIERTA al inicio de la jornada (despues del empadronamiento) -> 200
 PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -55,8 +126,16 @@ Content-Type: application/json
   "evaluationDate": "2027-06-01T06:00:00-06:00"
 }
 
-### Pasar de ABIERTA a CERRADA despues del cierre
-### Esta operacion calcula los resultados.
+### 8N. Cerrar antes del cierre de la jornada -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T12:00:00-06:00"
+}
+
+### 8. ABIERTA -> CERRADA despues del cierre; calcula el escrutinio (despues de votar) -> 200
 PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -65,11 +144,88 @@ Content-Type: application/json
   "evaluationDate": "2027-06-01T18:00:00-06:00"
 }
 
-### Pasar de CERRADA a PUBLICADA despues de publicar resultados preliminares
+### 9N. Pasar a PUBLICADA sin publicar preliminares -> 409
+# Ejecutar antes de publicar preliminares en flujo-resultados-notificaciones-archivos.http.
 PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "evaluationDate": "2027-06-01T18:01:00-06:00"
+  "evaluationDate": "2027-06-01T18:10:00-06:00"
+}
+
+### 9. CERRADA -> PUBLICADA despues de publicar resultados preliminares -> 200
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-02T09:00:00-06:00"
+}
+
+### 10N. PUBLICADA es estado final -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-03T09:00:00-06:00"
+}
+
+# ============================== CASOS NEGATIVOS ==============================
+
+### N1. Un ciudadano no puede crear elecciones -> 403
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "code": "ELEC-CIUDADANO",
+  "name": "No permitida",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### N2. Calendario incoherente (inicio despues del cierre) -> 400
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "ELEC-INVALIDA",
+  "name": "Calendario invalido",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T18:00:00-06:00",
+  "endDate": "2027-06-01T06:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### N3. Segunda eleccion mientras otra no esta publicada -> 409
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "ELEC-2027-B",
+  "name": "Segunda eleccion",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### N4. Cambiar estado sin token -> 401
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-16T09:00:00-06:00"
 }

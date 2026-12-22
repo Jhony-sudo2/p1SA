@@ -1,6 +1,7 @@
 package com.sa.elecciones.elections.features.correctcandidacy.web;
 
 import com.sa.elecciones.elections.features.correctcandidacy.application.CorrectCandidacyUseCase;
+import com.sa.elecciones.shared.decorators.RequireRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ public class CorrectCandidacyEndpoint {
   }
 
   @PutMapping(path = "/v1/candidacies/{candidacyId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Corregir una candidatura observada",
       description = "Permite al representante corregir datos y volver a cargar los documentos de una candidatura observada. evaluationDate se envia en el formulario multipart y se valida contra el plazo de inscripcion.",
       security = @SecurityRequirement(name = "bearerAuth"))
@@ -32,7 +34,7 @@ public class CorrectCandidacyEndpoint {
       @ApiResponse(responseCode = "200", description = "Candidatura corregida y reenviada a revisión"),
       @ApiResponse(responseCode = "400", description = "CUI, cargo, municipio o archivos inválidos"),
       @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
-      @ApiResponse(responseCode = "403", description = "La candidatura pertenece a otro representante"),
+      @ApiResponse(responseCode = "403", description = "La candidatura pertenece a otro representante o el usuario no es ciudadano"),
       @ApiResponse(responseCode = "404", description = "Candidatura no encontrada"),
       @ApiResponse(responseCode = "409", description = "La candidatura no está observada o hay conflicto de elegibilidad"),
       @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")

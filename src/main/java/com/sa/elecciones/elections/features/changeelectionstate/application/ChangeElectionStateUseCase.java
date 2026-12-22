@@ -37,8 +37,8 @@ public class ChangeElectionStateUseCase {
       throw new IllegalArgumentException("Evaluation date is required");
     }
     if (current.state() == ElectionState.CONFIGURACION) {
-      require(!evaluationDate.isBefore(current.voterRegistrationDeadline()),
-          "Voter registration deadline has not passed");
+      require(!evaluationDate.isBefore(current.candidacyRegistrationDeadline()),
+          "Candidacy registration deadline has not passed");
       require(changeRepository.hasApprovedPresidency(current.id()),
           "At least one approved presidential candidacy is required");
       require(changeRepository.hasAnyStation(current.id()), "At least one polling station is required");

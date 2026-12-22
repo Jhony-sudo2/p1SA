@@ -22,8 +22,8 @@ public interface ElectoralTableRepository extends JpaRepository<ElectoralTableEn
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
-      value = "UPDATE electoral_table AS et SET capacity = et.capacity - 1 "
-          + "FROM polling_station AS station "
+      value = "UPDATE elections.electoral_table AS et SET capacity = et.capacity - 1 "
+          + "FROM elections.polling_station AS station "
           + "WHERE et.polling_station_id = station.id "
           + "AND et.id = :electoralTableId "
           + "AND station.election_id = :electionId "

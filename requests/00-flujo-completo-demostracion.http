@@ -1,0 +1,3014 @@
+# FLUJO COMPLETO DE DEMOSTRACION (de inicio a publicacion de resultados)
+#
+# Ejecutar con REST Client (VS Code) de arriba hacia abajo. Cada titulo indica el codigo
+# HTTP esperado ("-> 201"). Tokens e IDs se capturan con "# @name". Todas las fechas viajan en
+# el request (evaluationDate, registrationDate, publicationDate).
+#
+# Requisitos previos:
+#   * Base de datos sin otra eleccion sin publicar (el sistema admite una sola a la vez).
+#   * Perfil demo (SPRING_PROFILES_ACTIVE=demo): precarga las cuentas de ciudadanos (incluidas las
+#     10 de este archivo) con la contrasena ficticia hola123456. Sin el perfil, la seccion 1 las registra.
+#   * Si antes ejecutaste scripts/carga-datos-minimos.py, su eleccion queda PUBLICADA y no estorba.
+#   * Admin y revisor creados al arrancar (INITIAL_USERS_ENABLED=true y variables INITIAL_*);
+#     ajusta @adminCui/@adminPassword y @reviewerCui/@reviewerPassword a tu .env.
+#   * RENAP puede presentar fallos o demoras aleatorias y limite de frecuencia (429/503/504 en
+#     Problem Details): si una solicitud que consulta RENAP responde asi, vuelve a ejecutarla.
+#
+# Datos (CUI del servicio RENAP del curso; el municipio de RENAP decide la mesa):
+#   Departamento 01: municipios 0102 y 0105 | Departamento 09: municipios 0905 y 0907
+#   Votantes: V1..V8 (dos por municipio). V8 se empadrona pero no vota (abstencion).
+#   Partido A (representante V1), Partido B (representante V5),
+#   Partido C (representante V6) se RECHAZA y V6 presenta una nueva solicitud: Partido D.
+#   Cada partido: 1 presidencia + 1 alcaldia en cada municipio (15 candidaturas aprobadas).
+#
+# Resultado esperado (7 papeletas):
+#   Presidencia nacional: A 3 (42.86%), B 2 (28.57%), D 1 (14.29%), blanco 1 (14.29%)
+#   Presidencia depto 01: 3 papeletas | depto 09: 4 papeletas (1 en blanco)
+#   Participacion: 8 empadronados, 7 votantes (87.50%); depto 01 75.00%, depto 09 100.00%
+
+@baseUrl = http://localhost:8080/api
+@electionCode = ELEC-2027
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@reviewerCui = 1234567894561
+@reviewerPassword = CAMBIAR_POR_INITIAL_REVIEWER_1_PASSWORD
+@citizenPassword = hola123456
+@v1Cui = 0010043860905
+@v2Cui = 0100155920907
+@v3Cui = 2654136900905
+@v4Cui = 2731079360907
+@v5Cui = 2923435510102
+@v6Cui = 3038849200105
+@v7Cui = 3577446420102
+@v8Cui = 3692860110105
+@noTableCui = 0100292350914
+@minorCui = 0100175410908
+@disabledCui = 0100136430906
+@newCitizenCui = 5231709310512
+@cand00Cui = 2115539680915
+@cand01Cui = 2154010910916
+@cand02Cui = 2192482140917
+@cand03Cui = 2269424600919
+@cand04Cui = 2346367060921
+@cand05Cui = 2384838290922
+@cand06Cui = 2461780750924
+@cand07Cui = 2500251980901
+@cand08Cui = 2538723210902
+@cand09Cui = 2615665670904
+@cand10Cui = 2692608130906
+@cand11Cui = 2769550590908
+@cand12Cui = 2808021820909
+@cand13Cui = 2884964280101
+@cand14Cui = 3000377970104
+@cand15Cui = 3077320430106
+# CUI reservados de RENAP entregados por el curso (fallo deterministico y demora).
+@renapFailureCui = CAMBIAR_POR_CUI_RESERVADO_DE_FALLO
+@renapTimeoutCui = CAMBIAR_POR_CUI_RESERVADO_DE_DEMORA
+
+@adminToken = {{adminLogin.response.body.$.token}}
+@reviewerToken = {{reviewerLogin.response.body.$.token}}
+@tokenV1 = {{loginV1.response.body.$.token}}
+@tokenV2 = {{loginV2.response.body.$.token}}
+@tokenV3 = {{loginV3.response.body.$.token}}
+@tokenV4 = {{loginV4.response.body.$.token}}
+@tokenV5 = {{loginV5.response.body.$.token}}
+@tokenV6 = {{loginV6.response.body.$.token}}
+@tokenV7 = {{loginV7.response.body.$.token}}
+@tokenV8 = {{loginV8.response.body.$.token}}
+@tokenNoTable = {{loginNoTable.response.body.$.token}}
+@tokenMinor = {{loginMinor.response.body.$.token}}
+@electionId = {{createElection.response.body.$.id}}
+@tempStationId = {{createTempStation.response.body.$.id}}
+@tempTableId = {{createTempTable.response.body.$.id}}
+@station0102Id = {{createStation0102.response.body.$.id}}
+@table0102Id = {{createTable0102.response.body.$.id}}
+@station0105Id = {{createStation0105.response.body.$.id}}
+@table0105Id = {{createTable0105.response.body.$.id}}
+@station0905Id = {{createStation0905.response.body.$.id}}
+@table0905Id = {{createTable0905.response.body.$.id}}
+@station0907Id = {{createStation0907.response.body.$.id}}
+@table0907Id = {{createTable0907.response.body.$.id}}
+@station0905bId = {{createStation0905b.response.body.$.id}}
+@partyAId = {{registerPartyA.response.body.$.id}}
+@partyBId = {{registerPartyB.response.body.$.id}}
+@partyCId = {{registerPartyC.response.body.$.id}}
+@partyDId = {{registerPartyD.response.body.$.id}}
+@partyALogoId = {{registerPartyA.response.body.$.logoFileId}}
+@partyADocumentId = {{registerPartyA.response.body.$.documentationFileId}}
+@presAId = {{registerPresA.response.body.$.id}}
+@mayorA0102Id = {{registerMayorA0102.response.body.$.id}}
+@mayorA0105Id = {{registerMayorA0105.response.body.$.id}}
+@mayorA0905Id = {{registerMayorA0905.response.body.$.id}}
+@mayorA0907Id = {{registerMayorA0907.response.body.$.id}}
+@presBId = {{registerPresB.response.body.$.id}}
+@mayorB0102Id = {{registerMayorB0102.response.body.$.id}}
+@mayorB0105Id = {{registerMayorB0105.response.body.$.id}}
+@mayorB0905Id = {{registerMayorB0905.response.body.$.id}}
+@mayorB0907Id = {{registerMayorB0907.response.body.$.id}}
+@presDId = {{registerPresD.response.body.$.id}}
+@mayorD0102Id = {{registerMayorD0102.response.body.$.id}}
+@mayorD0105Id = {{registerMayorD0105.response.body.$.id}}
+@mayorD0905Id = {{registerMayorD0905.response.body.$.id}}
+@mayorD0907Id = {{registerMayorD0907.response.body.$.id}}
+@rejectedMayorId = {{registerRejectedMayor.response.body.$.id}}
+@presAPhotoId = {{registerPresA.response.body.$.photoFileId}}
+
+# ==============================================================================
+# 1. USUARIOS: cuentas precargadas, autorregistro con RENAP, login y perfil
+# ==============================================================================
+
+### 1.1 Login del administrador precargado -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 1.2 Login del revisor precargado -> 200
+# @name reviewerLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{reviewerCui}}",
+  "password": "{{reviewerPassword}}"
+}
+
+### 1.3V1 Cuenta del ciudadano V1: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v1Cui}}",
+  "email": "votante1@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V2 Cuenta del ciudadano V2: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v2Cui}}",
+  "email": "votante2@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V3 Cuenta del ciudadano V3: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v3Cui}}",
+  "email": "votante3@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V4 Cuenta del ciudadano V4: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v4Cui}}",
+  "email": "votante4@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V5 Cuenta del ciudadano V5: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v5Cui}}",
+  "email": "votante5@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V6 Cuenta del ciudadano V6: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v6Cui}}",
+  "email": "votante6@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V7 Cuenta del ciudadano V7: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v7Cui}}",
+  "email": "votante7@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3V8 Cuenta del ciudadano V8: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{v8Cui}}",
+  "email": "votante8@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3NoTable Cuenta del ciudadano NoTable: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{noTableCui}}",
+  "email": "sin.mesa@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.3Minor Cuenta del ciudadano Minor: 409 si el perfil demo la precargo, 201 si no -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{minorCui}}",
+  "email": "menor@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V1 Login del ciudadano V1 con CUI y contrasena -> 200
+# @name loginV1
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v1Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V2 Login del ciudadano V2 con CUI y contrasena -> 200
+# @name loginV2
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v2Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V3 Login del ciudadano V3 con CUI y contrasena -> 200
+# @name loginV3
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v3Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V4 Login del ciudadano V4 con CUI y contrasena -> 200
+# @name loginV4
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v4Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V5 Login del ciudadano V5 con CUI y contrasena -> 200
+# @name loginV5
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v5Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V6 Login del ciudadano V6 con CUI y contrasena -> 200
+# @name loginV6
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v6Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V7 Login del ciudadano V7 con CUI y contrasena -> 200
+# @name loginV7
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v7Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4V8 Login del ciudadano V8 con CUI y contrasena -> 200
+# @name loginV8
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v8Cui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4NoTable Login del ciudadano NoTable con CUI y contrasena -> 200
+# @name loginNoTable
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{noTableCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.4Minor Login del ciudadano Minor con CUI y contrasena -> 200
+# @name loginMinor
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{minorCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.5 Autorregistro de un ciudadano nuevo: CUI validado en RENAP -> 201
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{newCitizenCui}}",
+  "email": "ciudadano.nuevo@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.6 Perfil propio -> 200
+GET {{baseUrl}}/v1/users/profile
+Authorization: Bearer {{tokenV1}}
+
+### 1.N1 Una cuenta por CUI -> 409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{newCitizenCui}}",
+  "email": "otro.correo@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.N2 CUI inhabilitado en RENAP -> 403
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{disabledCui}}",
+  "email": "inhabilitado@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.N3 CUI inexistente en RENAP -> 400
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "0000000000000",
+  "email": "inexistente@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.N4 Campos obligatorios vacios -> 400 con detalle por campo
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "",
+  "email": "",
+  "password": ""
+}
+
+### 1.N5 Login con contrasena incorrecta -> 401
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{v1Cui}}",
+  "password": "incorrecta123"
+}
+
+### 1.N6 Fallo controlado de RENAP con CUI reservado -> 502/503, sin crear la cuenta
+# Usa el CUI reservado de fallo entregado por el curso.
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{renapFailureCui}}",
+  "email": "renap.fallo@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+### 1.N7 Demora de RENAP con CUI reservado -> 504 dentro de RENAP_READ_TIMEOUT (8 s)
+# Usa el CUI reservado de demora. El tiempo maximo se configura con RENAP_READ_TIMEOUT.
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{renapTimeoutCui}}",
+  "email": "renap.demora@example.com",
+  "password": "{{citizenPassword}}"
+}
+
+# ==============================================================================
+# 2. AUTORIZACION: 401 sin token y 403 por rol (Problem Details)
+# ==============================================================================
+
+### 2.1 Endpoint privado sin token -> 401
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+
+### 2.2 Token invalido -> 401
+GET {{baseUrl}}/v1/users/profile
+Authorization: Bearer token-invalido
+
+### 2.3 Ciudadano consulta la bitacora de notificaciones -> 403
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{tokenV1}}
+
+### 2.4 Revisor consulta la bitacora de notificaciones -> 403
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
+### 2.5 Administrador consulta la bitacora -> 200
+GET {{baseUrl}}/v1/notifications?page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# 3. ELECCION: crear y ajustar el calendario (estado CONFIGURACION)
+# ==============================================================================
+
+### 3.N1 Un ciudadano no puede crear elecciones -> 403
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "code": "{{electionCode}}",
+  "name": "Elecciones generales 2027",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### 3.N2 Calendario incoherente (inicio despues del cierre) -> 400
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "ELEC-INVALIDA",
+  "name": "Elecciones generales 2027",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T18:00:00-06:00",
+  "endDate": "2027-06-01T06:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### 3.1 Crear la eleccion -> 201 CONFIGURACION
+# @name createElection
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "{{electionCode}}",
+  "name": "Elecciones generales 2027",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### 3.N3 Segunda eleccion mientras otra no esta publicada -> 409
+POST {{baseUrl}}/v1/elections
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "ELEC-2027-B",
+  "name": "Elecciones generales 2027",
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-21T12:00:00-06:00"
+}
+
+### 3.2 Actualizar calendario en CONFIGURACION -> 200
+PUT {{baseUrl}}/v1/elections/{{electionCode}}/calendar
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-15T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2026-12-22T09:00:00-06:00"
+}
+
+# ==============================================================================
+# 4. INFRAESTRUCTURA: centros de votacion y mesas en 2 departamentos y 4 municipios
+# ==============================================================================
+
+### 4.1 Crear centro en el municipio 0102 (departamento 01) -> 201
+# @name createStation0102
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0102-01",
+  "name": "Escuela Oficial 0102",
+  "address": "Calle principal 1-10",
+  "departmentCode": "01",
+  "municipalityCode": "0102",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.2 Crear mesa 1 del centro 0102 -> 201
+# @name createTable0102
+POST {{baseUrl}}/v1/polling-stations/{{station0102Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.3 Crear mesa 2 del centro 0102 -> 201
+POST {{baseUrl}}/v1/polling-stations/{{station0102Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.4 Crear centro en el municipio 0105 (departamento 01) -> 201
+# @name createStation0105
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0105-01",
+  "name": "Escuela Oficial 0105",
+  "address": "Calle principal 1-10",
+  "departmentCode": "01",
+  "municipalityCode": "0105",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.5 Crear mesa 1 del centro 0105 -> 201
+# @name createTable0105
+POST {{baseUrl}}/v1/polling-stations/{{station0105Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.6 Crear mesa 2 del centro 0105 -> 201
+POST {{baseUrl}}/v1/polling-stations/{{station0105Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.7 Crear centro en el municipio 0905 (departamento 09) -> 201
+# @name createStation0905
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0905-01",
+  "name": "Escuela Oficial 0905",
+  "address": "Calle principal 1-10",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.8 Crear mesa 1 del centro 0905 -> 201
+# @name createTable0905
+POST {{baseUrl}}/v1/polling-stations/{{station0905Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.9 Crear mesa 2 del centro 0905 -> 201
+POST {{baseUrl}}/v1/polling-stations/{{station0905Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.10 Crear centro en el municipio 0907 (departamento 09) -> 201
+# @name createStation0907
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0907-01",
+  "name": "Escuela Oficial 0907",
+  "address": "Calle principal 1-10",
+  "departmentCode": "09",
+  "municipalityCode": "0907",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.11 Crear mesa 1 del centro 0907 -> 201
+# @name createTable0907
+POST {{baseUrl}}/v1/polling-stations/{{station0907Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.12 Crear mesa 2 del centro 0907 -> 201
+POST {{baseUrl}}/v1/polling-stations/{{station0907Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.13 Segundo centro en 0905 -> 201
+# @name createStation0905b
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0905-02",
+  "name": "Instituto Nacional",
+  "address": "Avenida central 4-20",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.14 Mesa del segundo centro (todo centro necesita al menos una mesa) -> 201
+POST {{baseUrl}}/v1/polling-stations/{{station0905bId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 50,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.15 Actualizar centro -> 200
+PUT {{baseUrl}}/v1/polling-stations/{{station0905Id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-0905-01",
+  "name": "Escuela Oficial Rural Mixta 0905",
+  "address": "Calle principal 1-10, zona 1",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.16 Actualizar capacidad de una mesa -> 200
+PUT {{baseUrl}}/v1/electoral-tables/{{table0905Id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 60,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.17 Listar centros de la eleccion -> 200
+GET {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+
+### 4.18 Listar mesas de un centro -> 200
+GET {{baseUrl}}/v1/polling-stations/{{station0905Id}}/tables
+Authorization: Bearer {{adminToken}}
+
+### 4.19 Centro temporal para demostrar eliminacion -> 201
+# @name createTempStation
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-TEMP",
+  "name": "Centro temporal",
+  "address": "Sin direccion",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.20 Mesa temporal -> 201
+# @name createTempTable
+POST {{baseUrl}}/v1/polling-stations/{{tempStationId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-T",
+  "capacity": 5,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.N1 Eliminar un centro que todavia tiene mesas -> 409
+DELETE {{baseUrl}}/v1/polling-stations/{{tempStationId}}
+Authorization: Bearer {{adminToken}}
+
+### 4.21 Eliminar la mesa temporal -> 204
+DELETE {{baseUrl}}/v1/electoral-tables/{{tempTableId}}
+Authorization: Bearer {{adminToken}}
+
+### 4.22 Eliminar el centro temporal -> 204
+DELETE {{baseUrl}}/v1/polling-stations/{{tempStationId}}
+Authorization: Bearer {{adminToken}}
+
+### 4.N2 Municipio que no pertenece al departamento -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-ERR",
+  "name": "Centro invalido",
+  "address": "Sin direccion",
+  "departmentCode": "01",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 4.N3 Mesa con capacidad 0 -> 400
+POST {{baseUrl}}/v1/polling-stations/{{station0905Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-0",
+  "capacity": 0,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.N4 Codigo de mesa repetido en el centro -> 409
+POST {{baseUrl}}/v1/polling-stations/{{station0905Id}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-02",
+  "capacity": 10,
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
+}
+
+### 4.N5 Un revisor no administra centros -> 403
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-REV",
+  "name": "Centro",
+  "address": "Sin direccion",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+# ==============================================================================
+# 5. PARTIDOS POLITICOS: registro, revision, correccion, rechazo y archivos
+# ==============================================================================
+
+### 5.1 Partido A: (nueva solicitud) -> PENDIENTE. Representante V1 -> 201
+# @name registerPartyA
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Alianza Ciudadana
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PAC
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551001
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.2 Partido B: representante V5 -> 201
+# @name registerPartyB
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Movimiento Renovacion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+MR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551002
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T11:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.3 Partido C: representante V6 -> 201
+# @name registerPartyC
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Frente Popular Unido
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+FPU
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551003
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T12:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N1 Un administrador no puede representar un partido -> 403
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido del Administrador
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PADM
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551009
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N2 El mismo representante no puede tener dos partidos activos -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Segundo partido de V1
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+SPV
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551010
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N3 Nombre de partido repetido en la eleccion -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Alianza Ciudadana
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PAC2
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551011
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N4 Siglas de partido repetidas en la eleccion -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Distinto
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PAC
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551014
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N5 Registro fuera del plazo de partidos -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Tardio
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PTAR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551012
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-16T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N6 Logotipo con formato no permitido (PDF) -> 400
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Logo Invalido
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PLI
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551013
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="logo.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N7 Telefono que no tiene 8 digitos -> 400
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Telefono
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PTEL
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+1234
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-05T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.N8 Logotipo de partido PENDIENTE aun no es publico -> 404
+GET {{baseUrl}}/files?fileId={{partyALogoId}}
+
+### 5.4 PENDIENTE -> APROBADO directo (partido A) -> 200
+POST {{baseUrl}}/v1/parties/{{partyAId}}/review?decision=APROBAR&evaluationDate=2027-01-08T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.5 Logotipo del partido aprobado: descarga publica sin token -> 200
+GET {{baseUrl}}/files?fileId={{partyALogoId}}
+
+### 5.6 Documentacion privada sin token -> 401
+GET {{baseUrl}}/v1/files?fileId={{partyADocumentId}}
+
+### 5.7 Documentacion privada no es publica -> 404
+GET {{baseUrl}}/files?fileId={{partyADocumentId}}
+
+### 5.8 Documentacion privada: la descarga su representante -> 200
+GET {{baseUrl}}/v1/files?fileId={{partyADocumentId}}
+Authorization: Bearer {{tokenV1}}
+
+### 5.9 Documentacion privada: la descarga el revisor -> 200
+GET {{baseUrl}}/v1/files?fileId={{partyADocumentId}}
+Authorization: Bearer {{reviewerToken}}
+
+### 5.N9 Documentacion privada: otro ciudadano no puede descargarla -> 403
+GET {{baseUrl}}/v1/files?fileId={{partyADocumentId}}
+Authorization: Bearer {{tokenV2}}
+
+### 5.N10 Un ciudadano no puede revisar solicitudes -> 403
+POST {{baseUrl}}/v1/parties/{{partyBId}}/review?decision=APROBAR&evaluationDate=2027-01-08T09:00:00-06:00
+Authorization: Bearer {{tokenV1}}
+
+### 5.N11 Observar sin motivo -> 400
+POST {{baseUrl}}/v1/parties/{{partyBId}}/review?decision=OBSERVAR&evaluationDate=2027-01-08T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.N12 Corregir un partido que no esta OBSERVADO -> 409
+PUT {{baseUrl}}/v1/parties/{{partyBId}}
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Movimiento Renovacion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+MR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551002
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-08T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.10 PENDIENTE -> OBSERVADO con motivo (partido B) -> 200
+POST {{baseUrl}}/v1/parties/{{partyBId}}/review?decision=OBSERVAR&reason=Falta%20el%20acta%20de%20constitucion&evaluationDate=2027-01-08T09:30:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.N13 Solo el representante corrige su partido -> 403
+PUT {{baseUrl}}/v1/parties/{{partyBId}}
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Movimiento Renovacion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+MR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551002
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-09T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.11 OBSERVADO -> PENDIENTE: el representante corrige dentro del plazo -> 200
+PUT {{baseUrl}}/v1/parties/{{partyBId}}
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Movimiento Renovacion
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+MR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551002
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-09T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.12 PENDIENTE -> APROBADO tras la correccion (partido B) -> 200
+POST {{baseUrl}}/v1/parties/{{partyBId}}/review?decision=APROBAR&evaluationDate=2027-01-10T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.13 PENDIENTE -> RECHAZADO con motivo (partido C, estado final) -> 200
+POST {{baseUrl}}/v1/parties/{{partyCId}}/review?decision=RECHAZAR&reason=Documentacion%20no%20corresponde%20al%20partido&evaluationDate=2027-01-10T10:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.N14 APROBADO y RECHAZADO son finales: revisar otra vez -> 409
+POST {{baseUrl}}/v1/parties/{{partyCId}}/review?decision=APROBAR&evaluationDate=2027-01-10T11:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.14 Tras el rechazo, V6 presenta una nueva solicitud (partido D) -> 201
+# @name registerPartyD
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Frente Popular Unido
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+FPU
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551003
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-11T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 5.15 Aprobar el partido D -> 200
+POST {{baseUrl}}/v1/parties/{{partyDId}}/review?decision=APROBAR&evaluationDate=2027-01-12T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 5.16 El representante consulta sus partidos con historial de revision -> 200
+GET {{baseUrl}}/v1/parties/mine
+Authorization: Bearer {{tokenV5}}
+
+# ==============================================================================
+# 6. CANDIDATURAS: presidencia y alcaldias (15 candidaturas aprobadas)
+# ==============================================================================
+
+### 6.1 Presidencia del partido A -> 201
+# @name registerPresA
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand00Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-20T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.2 PENDIENTE -> APROBADO directo (presidencia de A) -> 200
+POST {{baseUrl}}/v1/candidacies/{{presAId}}/review?decision=APROBAR&evaluationDate=2027-01-21T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.3 Fotografia de candidatura aprobada: publica -> 200
+GET {{baseUrl}}/files?fileId={{presAPhotoId}}
+
+### 6.N1 Un partido tiene como maximo una candidatura por cargo -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-20T11:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.4 Alcaldia 0905 del partido A -> 201
+# @name registerRejectedMayor
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand05Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-20T11:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.5 PENDIENTE -> RECHAZADO con motivo -> 200
+POST {{baseUrl}}/v1/candidacies/{{rejectedMayorId}}/review?decision=RECHAZAR&reason=Constancia%20legal%20vencida&evaluationDate=2027-01-21T10:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.6 Nueva solicitud de la alcaldia 0905 tras el rechazo -> 201
+# @name registerMayorA0905
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand05Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-22T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.7 PENDIENTE -> OBSERVADO con motivo -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorA0905Id}}/review?decision=OBSERVAR&reason=Fotografia%20ilegible&evaluationDate=2027-01-23T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.N2 Solo el representante corrige la candidatura -> 403
+PUT {{baseUrl}}/v1/candidacies/{{mayorA0905Id}}
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand05Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-24T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.8 OBSERVADO -> PENDIENTE: el representante corrige -> 200
+PUT {{baseUrl}}/v1/candidacies/{{mayorA0905Id}}
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand05Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-24T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.9 PENDIENTE -> APROBADO tras la correccion -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorA0905Id}}/review?decision=APROBAR&evaluationDate=2027-01-25T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.N3 El representante no puede ser candidato de su partido -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{v6Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0105
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N4 Un ciudadano solo puede tener una candidatura activa -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand00Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N5 Candidato inhabilitado en RENAP -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{disabledCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N6 Candidato menor de edad el dia de la eleccion -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{minorCui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N7 Candidato inexistente en RENAP -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+0000000000000
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N8 Alcaldia en un municipio sin centro de votacion -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0101
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N9 Presidencia con municipio -> 400
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N10 Alcaldia sin municipio -> 400
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N11 Partido no aprobado no registra candidaturas -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyCId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.N12 Registro fuera del plazo de candidaturas -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand15Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-16T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.10 Alcaldia 0102 del partido A -> 201
+# @name registerMayorA0102
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand03Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.11 Aprobar alcaldia 0102 del partido A -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorA0102Id}}/review?decision=APROBAR&evaluationDate=2027-01-27T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.12 Alcaldia 0105 del partido A -> 201
+# @name registerMayorA0105
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand04Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0105
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.13 Aprobar alcaldia 0105 del partido A -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorA0105Id}}/review?decision=APROBAR&evaluationDate=2027-01-27T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.14 Alcaldia 0907 del partido A -> 201
+# @name registerMayorA0907
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyAId}}/candidacies
+Authorization: Bearer {{tokenV1}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand06Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0907
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.15 Aprobar alcaldia 0907 del partido A -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorA0907Id}}/review?decision=APROBAR&evaluationDate=2027-01-27T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.16 Presidencia del partido B -> 201
+# @name registerPresB
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyBId}}/candidacies
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand01Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.17 Aprobar presidencia del partido B -> 200
+POST {{baseUrl}}/v1/candidacies/{{presBId}}/review?decision=APROBAR&evaluationDate=2027-01-28T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.18 Alcaldia 0102 del partido B -> 201
+# @name registerMayorB0102
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyBId}}/candidacies
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand07Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.19 Aprobar alcaldia 0102 del partido B -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorB0102Id}}/review?decision=APROBAR&evaluationDate=2027-01-28T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.20 Alcaldia 0105 del partido B -> 201
+# @name registerMayorB0105
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyBId}}/candidacies
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand08Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0105
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.21 Aprobar alcaldia 0105 del partido B -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorB0105Id}}/review?decision=APROBAR&evaluationDate=2027-01-28T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.22 Alcaldia 0905 del partido B -> 201
+# @name registerMayorB0905
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyBId}}/candidacies
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand09Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.23 Aprobar alcaldia 0905 del partido B -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorB0905Id}}/review?decision=APROBAR&evaluationDate=2027-01-28T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.24 Alcaldia 0907 del partido B -> 201
+# @name registerMayorB0907
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyBId}}/candidacies
+Authorization: Bearer {{tokenV5}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand10Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0907
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.25 Aprobar alcaldia 0907 del partido B -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorB0907Id}}/review?decision=APROBAR&evaluationDate=2027-01-28T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.26 Presidencia del partido D -> 201
+# @name registerPresD
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand02Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+PRESIDENCIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.27 Aprobar presidencia del partido D -> 200
+POST {{baseUrl}}/v1/candidacies/{{presDId}}/review?decision=APROBAR&evaluationDate=2027-01-29T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.28 Alcaldia 0102 del partido D -> 201
+# @name registerMayorD0102
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand11Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0102
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.29 Aprobar alcaldia 0102 del partido D -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorD0102Id}}/review?decision=APROBAR&evaluationDate=2027-01-29T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.30 Alcaldia 0105 del partido D -> 201
+# @name registerMayorD0105
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand12Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0105
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.31 Aprobar alcaldia 0105 del partido D -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorD0105Id}}/review?decision=APROBAR&evaluationDate=2027-01-29T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.32 Alcaldia 0905 del partido D -> 201
+# @name registerMayorD0905
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand13Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0905
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.33 Aprobar alcaldia 0905 del partido D -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorD0905Id}}/review?decision=APROBAR&evaluationDate=2027-01-29T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.34 Alcaldia 0907 del partido D -> 201
+# @name registerMayorD0907
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyDId}}/candidacies
+Authorization: Bearer {{tokenV6}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="candidateCui"
+
+{{cand14Cui}}
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="publicOffice"
+
+ALCALDIA
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="municipalityCode"
+
+0907
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="photo"; filename="sample-candidate-photo.png"
+Content-Type: image/png
+
+< ./assets/sample-candidate-photo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="legalDocument"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-01-26T10:00:00-06:00
+--ElectionFlowBoundary--
+
+### 6.35 Aprobar alcaldia 0907 del partido D -> 200
+POST {{baseUrl}}/v1/candidacies/{{mayorD0907Id}}/review?decision=APROBAR&evaluationDate=2027-01-29T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.N13 Revisar una candidatura aprobada -> 409
+POST {{baseUrl}}/v1/candidacies/{{presAId}}/review?decision=RECHAZAR&reason=x&evaluationDate=2027-01-30T09:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
+### 6.36 El representante consulta sus candidaturas con historial -> 200
+GET {{baseUrl}}/v1/candidacies/mine
+Authorization: Bearer {{tokenV1}}
+
+### 6.37 Catalogo publico de candidaturas aprobadas (sin token) -> 200
+GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog?state=APROBADO&page=0&size=50
+
+### 6.38 Catalogo filtrado por cargo y municipio -> 200
+GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog?office=ALCALDIA&municipalityCode=0905&page=0&size=20
+
+# ==============================================================================
+# 7. PROGRAMAR LA ELECCION (CONFIGURACION -> PROGRAMADA)
+# ==============================================================================
+
+### 7.N1 Antes del cierre de candidaturas -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-10T09:00:00-06:00"
+}
+
+### 7.N2 Un revisor no cambia el estado -> 403
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-16T09:00:00-06:00"
+}
+
+### 7.1 CONFIGURACION -> PROGRAMADA tras el cierre de candidaturas -> 200
+# Requiere presidencia aprobada, centros con mesa y alcaldia aprobada en cada municipio con centro.
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-02-16T09:00:00-06:00"
+}
+
+### 7.N3 Estructura congelada: crear centro en PROGRAMADA -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CV-LATE",
+  "name": "Centro tardio",
+  "address": "Sin direccion",
+  "departmentCode": "09",
+  "municipalityCode": "0905",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
+}
+
+### 7.N4 Estructura congelada: modificar mesa en PROGRAMADA -> 409
+PUT {{baseUrl}}/v1/electoral-tables/{{table0905Id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 70,
+  "evaluationDate": "2027-02-17T09:00:00-06:00"
+}
+
+### 7.N5 Calendario congelado fuera de CONFIGURACION -> 409
+PUT {{baseUrl}}/v1/elections/{{electionCode}}/calendar
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "partyRegistrationDeadline": "2027-01-15T23:59:00-06:00",
+  "candidacyRegistrationDeadline": "2027-02-15T23:59:00-06:00",
+  "voterRegistrationDeadline": "2027-03-20T23:59:00-06:00",
+  "startDate": "2027-06-01T06:00:00-06:00",
+  "endDate": "2027-06-01T18:00:00-06:00",
+  "evaluationDate": "2027-02-17T09:00:00-06:00"
+}
+
+### 7.N6 Registrar partido con la eleccion PROGRAMADA -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/parties
+Authorization: Bearer {{tokenV2}}
+Content-Type: multipart/form-data; boundary=ElectionFlowBoundary
+
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="name"
+
+Partido Tardio
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="acronym"
+
+PTAR
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="phone"
+
+55551012
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="logo"; filename="sample-logo.png"
+Content-Type: image/png
+
+< ./assets/sample-logo.png
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="documentation"; filename="sample-legal-document.pdf"
+Content-Type: application/pdf
+
+< ./assets/sample-legal-document.pdf
+--ElectionFlowBoundary
+Content-Disposition: form-data; name="evaluationDate"
+
+2027-02-17T10:00:00-06:00
+--ElectionFlowBoundary--
+
+# ==============================================================================
+# 8. EMPADRONAMIENTO (estado PROGRAMADA)
+# ==============================================================================
+
+### 8.1 Empadronar al votante V1 (municipio RENAP 0905) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-01"
+}
+
+### 8.2 Empadronar al votante V2 (municipio RENAP 0907) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV2}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-02"
+}
+
+### 8.3 Empadronar al votante V3 (municipio RENAP 0905) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV3}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-03"
+}
+
+### 8.4 Empadronar al votante V4 (municipio RENAP 0907) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV4}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-04"
+}
+
+### 8.5 Empadronar al votante V5 (municipio RENAP 0102) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV5}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-05"
+}
+
+### 8.6 Empadronar al votante V6 (municipio RENAP 0105) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV6}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-06"
+}
+
+### 8.7 Empadronar al votante V7 (municipio RENAP 0102) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV7}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-07"
+}
+
+### 8.8 Empadronar al votante V8 (municipio RENAP 0105) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV8}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-08"
+}
+
+### 8.9 Consultar mi empadronamiento: centro y mesa asignados -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration
+Authorization: Bearer {{tokenV1}}
+
+### 8.N1 Empadronamiento duplicado -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-10"
+}
+
+### 8.N2 No hay mesa en el municipio de residencia del ciudadano -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenNoTable}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-10"
+}
+
+### 8.N3 Menor de edad el dia de la eleccion -> 422
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenMinor}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-10"
+}
+
+### 8.N4 Empadronamiento despues del limite -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{tokenNoTable}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-16"
+}
+
+### 8.N5 Consultar empadronamiento de quien no esta empadronado -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration
+Authorization: Bearer {{tokenNoTable}}
+
+### 8.10 Padron completo (administrador) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 8.11 Padron por departamento y municipio -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?departmentCode=01&municipalityCode=0102&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 8.12 Padron por centro y mesa -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?pollingStationId={{station0905Id}}&electoralTableId={{table0905Id}}&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 8.N6 Un ciudadano no consulta el padron -> 403
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?page=0&size=20
+Authorization: Bearer {{tokenV1}}
+
+### 8.N7 Participacion antes de abrir la jornada (solo ABIERTA, CERRADA y PUBLICADA) -> 409
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation
+
+# ==============================================================================
+# 9. JORNADA ELECTORAL (PROGRAMADA -> ABIERTA) Y VOTO
+# ==============================================================================
+
+### 9.N1 Abrir antes del inicio de la jornada -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T05:59:00-06:00"
+}
+
+### 9.1 PROGRAMADA -> ABIERTA al inicio de la jornada -> 200
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T06:00:00-06:00"
+}
+
+### 9.2 Papeleta de V1 (0905): presidencia y alcaldias de 0905 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/ballot
+Authorization: Bearer {{tokenV1}}
+
+### 9.3 Papeleta de V5 (0102): presidencia y alcaldias de 0102 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/ballot
+Authorization: Bearer {{tokenV5}}
+
+### 9.N2 Papeleta de un ciudadano no empadronado -> 409
+GET {{baseUrl}}/v1/elections/{{electionId}}/ballot
+Authorization: Bearer {{tokenNoTable}}
+
+### 9.N3 Voto incompleto (una sola seleccion) -> 400
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false }
+  ]
+}
+
+### 9.N4 Candidatura de otro cargo en la seleccion -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{mayorA0905Id}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 9.N5 Alcalde de otro municipio -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorB0102Id}}, "blank": false }
+  ]
+}
+
+### 9.N6 Candidatura rechazada no se puede votar -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{rejectedMayorId}}, "blank": false }
+  ]
+}
+
+### 9.N7 Voto fuera del horario de la jornada -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T19:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorA0905Id}}, "blank": false }
+  ]
+}
+
+### 9.N8 Ciudadano no empadronado no puede votar -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenNoTable}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": null, "blank": true },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 9.4 Voto de V1 (0905): presidencia A, alcaldia A -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorA0905Id}}, "blank": false }
+  ]
+}
+
+### 9.5 Voto de V2 (0907): presidencia B, alcaldia B -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV2}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T10:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presBId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorB0907Id}}, "blank": false }
+  ]
+}
+
+### 9.6 Voto de V3 (0905): presidencia EN BLANCO, alcaldia B -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV3}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T11:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": null, "blank": true },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorB0905Id}}, "blank": false }
+  ]
+}
+
+### 9.7 Voto de V4 (0907): presidencia A, alcaldia EN BLANCO -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV4}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T12:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 9.8 Voto de V5 (0102): presidencia D, alcaldia D -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV5}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T13:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presDId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorD0102Id}}, "blank": false }
+  ]
+}
+
+### 9.9 Voto de V6 (0105): presidencia A, alcaldia A -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV6}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T14:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorA0105Id}}, "blank": false }
+  ]
+}
+
+### 9.10 Voto de V7 (0102): presidencia B, alcaldia A -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV7}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T15:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presBId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorA0102Id}}, "blank": false }
+  ]
+}
+
+### 9.N9 Doble voto: un voto por ciudadano -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T17:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presBId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayorB0905Id}}, "blank": false }
+  ]
+}
+
+### 9.11 Participacion en tiempo real: 8 empadronados, 7 votantes (87.50%) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation
+
+### 9.12 Participacion del departamento 01 (75.00%) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation?departmentCode=01
+
+### 9.13 Participacion del municipio 0105 (1 de 2) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation?departmentCode=01&municipalityCode=0105
+
+### 9.N10 Sin resultados por candidato durante la jornada -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=NACIONAL&scopeCode=NACIONAL
+
+# ==============================================================================
+# 10. CIERRE Y ESCRUTINIO (ABIERTA -> CERRADA)
+# ==============================================================================
+
+### 10.N1 Cerrar antes del cierre de la jornada -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T12:00:00-06:00"
+}
+
+### 10.1 ABIERTA -> CERRADA: escrutinio automatico -> 200
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T18:00:00-06:00"
+}
+
+### 10.N2 No se aceptan papeletas despues del cierre (V8 no voto) -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{tokenV8}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T17:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presAId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 10.N3 Definitivos antes de publicar -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL
+
+### 10.N4 Pasar a PUBLICADA sin preliminares publicados -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T18:10:00-06:00"
+}
+
+# ==============================================================================
+# 11. RESULTADOS PRELIMINARES (estado CERRADA)
+# ==============================================================================
+
+### 11.N1 Un ciudadano no publica resultados -> 403
+POST {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary/publication
+Authorization: Bearer {{tokenV1}}
+Content-Type: application/json
+
+{
+  "publicationDate": "2027-06-01T18:30:00-06:00"
+}
+
+### 11.1 Publicar resultados preliminares -> 200
+POST {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary/publication
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "publicationDate": "2027-06-01T18:30:00-06:00"
+}
+
+### 11.2 Preliminares nacionales: A 3, B 2, D 1, blanco 1 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=NACIONAL&scopeCode=NACIONAL
+
+### 11.3 Preliminares del departamento 01 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=DEPARTAMENTAL&scopeCode=01
+
+### 11.4 Preliminares del departamento 09 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=DEPARTAMENTAL&scopeCode=09
+
+### 11.5 Preliminares del municipio 0905 (presidencia y alcaldia) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=MUNICIPAL&scopeCode=0905
+
+### 11.N2 Ambito invalido -> 400
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=REGIONAL&scopeCode=X
+
+# ==============================================================================
+# 12. RESULTADOS DEFINITIVOS (CERRADA -> PUBLICADA) Y PDF
+# ==============================================================================
+
+### 12.1 CERRADA -> PUBLICADA: se publican los definitivos -> 200
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-02T09:00:00-06:00"
+}
+
+### 12.2 Definitivos nacionales JSON -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL
+
+### 12.3 Definitivos del departamento 01 JSON -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=DEPARTAMENTAL&scopeCode=01
+
+### 12.4 Definitivos del municipio 0907 JSON por Accept -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=MUNICIPAL&scopeCode=0907
+Accept: application/json
+
+### 12.5 Exportar definitivos nacionales a PDF por Accept -> 200 application/pdf
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=NACIONAL&scopeCode=NACIONAL
+Accept: application/pdf
+
+### 12.6 Exportar definitivos municipales a PDF por parametro format -> 200 application/pdf
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final?scope=MUNICIPAL&scopeCode=0905&format=PDF
+
+### 12.N1 Formato no soportado -> 400
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/final
+Accept: text/csv
+
+### 12.N2 PUBLICADA es estado final -> 409
+PATCH {{baseUrl}}/v1/elections/{{electionCode}}/state
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-03T09:00:00-06:00"
+}
+
+# ==============================================================================
+# 13. NOTIFICACIONES: bitacora de envios (PENDIENTE, ENVIADA, FALLIDA)
+# ==============================================================================
+
+### 13.1 Bitacora completa -> 200
+GET {{baseUrl}}/v1/notifications?page=0&size=100
+Authorization: Bearer {{adminToken}}
+
+### 13.2 Notificaciones ENVIADA -> 200
+GET {{baseUrl}}/v1/notifications?status=ENVIADA&page=0&size=100
+Authorization: Bearer {{adminToken}}
+
+### 13.3 Notificaciones FALLIDA (un fallo no revierte el tramite) -> 200
+GET {{baseUrl}}/v1/notifications?status=FALLIDA&page=0&size=100
+Authorization: Bearer {{adminToken}}
+
+### 13.4 Notificaciones pendientes -> 200
+GET {{baseUrl}}/v1/notifications?status=PENDIENTE&page=0&size=100
+Authorization: Bearer {{adminToken}}
+
+### 13.N1 Tamano de pagina fuera de rango -> 400
+GET {{baseUrl}}/v1/notifications?page=0&size=500
+Authorization: Bearer {{adminToken}}

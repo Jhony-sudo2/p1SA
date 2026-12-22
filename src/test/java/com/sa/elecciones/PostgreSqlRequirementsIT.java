@@ -14,8 +14,12 @@ import com.sa.elecciones.elections.infrastructure.persistence.PoliticalPartyRepo
 import com.sa.elecciones.elections.infrastructure.persistence.PollingStationEntity;
 import com.sa.elecciones.elections.infrastructure.persistence.PollingStationRepository;
 import com.sa.elecciones.elections.domain.PoliticalState;
+import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.votaciones.application.model.BallotSelectionData;
 import com.sa.elecciones.votaciones.application.model.VoterParticipationData;
 import com.sa.elecciones.votaciones.feat.castvote.application.port.out.ICastVoteRepository;
+import com.sa.elecciones.votaciones.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
+import com.sa.elecciones.votaciones.application.model.ParticipationCountData;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -49,6 +53,7 @@ class PostgreSqlRequirementsIT {
   @Autowired private ElectoralTableRepository electoralTableRepository;
   @Autowired private PoliticalPartyRepository politicalPartyRepository;
   @Autowired private ICastVoteRepository castVoteRepository;
+  @Autowired private IConsultParticipationRepository participationRepository;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -75,6 +80,9 @@ class PostgreSqlRequirementsIT {
     assertTrue(migrations != null && migrations >= 5);
     assertEquals(1, notificationTable);
     assertEquals(1, usersTable);
+    assertEquals(0, jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM public.flyway_schema_history WHERE description = 'demo citizen accounts'",
+        Integer.class), "Demo data must only be loaded by the demo profile");
   }
 
   @Test
@@ -92,7 +100,7 @@ class PostgreSqlRequirementsIT {
       int successfulReservations = (first.get(10, TimeUnit.SECONDS) ? 1 : 0)
           + (second.get(10, TimeUnit.SECONDS) ? 1 : 0);
       Integer capacity = jdbcTemplate.queryForObject(
-          "SELECT capacity FROM electoral_table WHERE id = ?", Integer.class, tableId);
+          "SELECT capacity FROM elections.electoral_table WHERE id = ?", Integer.class, tableId);
 
       assertEquals(1, successfulReservations);
       assertEquals(0, capacity);
@@ -116,11 +124,11 @@ class PostgreSqlRequirementsIT {
       int acceptedVotes = (first.get(10, TimeUnit.SECONDS) ? 1 : 0)
           + (second.get(10, TimeUnit.SECONDS) ? 1 : 0);
       Integer participationCount = jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM voter_participation WHERE election_id = ? AND user_id = 7001",
+          "SELECT COUNT(*) FROM votaciones.voter_participation WHERE election_id = ? AND user_id = 7001",
           Integer.class,
           electionId);
       Integer ballotCount = jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM ballot WHERE election_id = ?", Integer.class, electionId);
+          "SELECT COUNT(*) FROM votaciones.ballot WHERE election_id = ?", Integer.class, electionId);
 
       assertEquals(1, acceptedVotes);
       assertEquals(1, participationCount);
@@ -141,6 +149,72 @@ class PostgreSqlRequirementsIT {
             party(election, "Party-" + UUID.randomUUID(), " same party ")));
   }
 
+  @Test
+  void ballotOrderCannotBeMatchedWithParticipationOrder() {
+    Long electionId = System.nanoTime();
+    int voters = 12;
+    for (int voter = 0; voter < voters; voter++) {
+      VoterParticipationData participation = new VoterParticipationData(
+          electionId, 8000L + voter, 9001L, OffsetDateTime.now(ZoneOffset.UTC));
+      castVoteRepository.saveParticipationAndAnonymousBallot(participation, "MUN-1", List.of(
+          new BallotSelectionData(PublicOffice.PRESIDENCIA, null, true),
+          new BallotSelectionData(PublicOffice.ALCALDIA, null, true)));
+    }
+
+    List<Long> participationUsersById = jdbcTemplate.queryForList(
+        "SELECT user_id FROM votaciones.voter_participation WHERE election_id = ? ORDER BY id",
+        Long.class, electionId);
+    List<Long> ballotIdsByCreation = jdbcTemplate.queryForList(
+        "SELECT b.id FROM votaciones.ballot b WHERE b.election_id = ? "
+            + "ORDER BY (SELECT MIN(s.id) FROM votaciones.ballot_selection s WHERE s.ballot_id = b.id)",
+        Long.class, electionId);
+    List<Long> ballotIdsSorted = ballotIdsByCreation.stream().sorted().toList();
+    Integer distinctCreatedAt = jdbcTemplate.queryForObject(
+        "SELECT COUNT(DISTINCT created_at) FROM votaciones.ballot WHERE election_id = ?",
+        Integer.class, electionId);
+
+    assertEquals(voters, participationUsersById.size());
+    assertEquals(voters, ballotIdsByCreation.size());
+    // Participation keeps the voting order; ballot and selection ids must not reproduce it.
+    assertTrue(!ballotIdsByCreation.equals(ballotIdsSorted),
+        "Ballot ids follow the same order as the voters' participation");
+    assertEquals(1, distinctCreatedAt);
+  }
+
+  @Test
+  void participationCountsAreReadFromTheVotacionesSchema() {
+    Long electionId = System.nanoTime();
+    jdbcTemplate.update("INSERT INTO votaciones.electoral_registration (election_id, user_id, "
+        + "electoral_table_id, department_code, municipality_code, enabled_at_registration, registered_at) "
+        + "VALUES (?, 1, 1, 'D1', 'M1', TRUE, now()), (?, 2, 1, 'D1', 'M1', TRUE, now())",
+        electionId, electionId);
+    castVoteRepository.saveParticipationAndAnonymousBallot(
+        new VoterParticipationData(electionId, 1L, 1L, OffsetDateTime.now(ZoneOffset.UTC)), "M1",
+        List.of(new BallotSelectionData(PublicOffice.PRESIDENCIA, null, true),
+            new BallotSelectionData(PublicOffice.ALCALDIA, null, true)));
+
+    List<ParticipationCountData> counts = participationRepository.findParticipationCounts(electionId);
+
+    assertEquals(1, counts.size());
+    assertEquals(2L, counts.get(0).registeredVoters());
+    assertEquals(1L, counts.get(0).participants());
+  }
+
+  @Test
+  void availableTablesForMunicipalityCanBeReadOutsideAnOpenSession() {
+    Long tableId = createElectionAndTable(3);
+    Long electionId = findElectionIdForTable(tableId);
+
+    // El caso de uso de empadronamiento invoca la API publica sin transaccion propia:
+    // el adaptador debe abrir la sesion para resolver el centro (relacion LAZY).
+    var tables = electionPort.findTablesByElectionIdAndMunicipalityCode(electionId, "M1");
+
+    assertEquals(1, tables.size());
+    assertEquals(tableId, tables.get(0).id());
+    assertTrue(tables.get(0).stationCode().startsWith("STA-"),
+        "The station code must be resolved from the LAZY polling station");
+  }
+
   private boolean reserveSeat(CountDownLatch ready, CountDownLatch start, Long tableId)
       throws InterruptedException {
     ready.countDown();
@@ -150,8 +224,8 @@ class PostgreSqlRequirementsIT {
 
   private Long findElectionIdForTable(Long tableId) {
     return jdbcTemplate.queryForObject(
-        "SELECT station.election_id FROM electoral_table table_row "
-            + "JOIN polling_station station ON station.id = table_row.polling_station_id "
+        "SELECT station.election_id FROM elections.electoral_table table_row "
+            + "JOIN elections.polling_station station ON station.id = table_row.polling_station_id "
             + "WHERE table_row.id = ?",
         Long.class,
         tableId);

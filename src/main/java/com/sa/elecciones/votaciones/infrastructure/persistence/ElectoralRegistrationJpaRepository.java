@@ -28,7 +28,7 @@ public interface ElectoralRegistrationJpaRepository
       value = "select r.department_code as departmentCode, "
           + "r.municipality_code as municipalityCode, count(r.id) as registeredVoters, "
           + "count(p.id) as participants "
-          + "from electoral_registration r left join voter_participation p "
+          + "from votaciones.electoral_registration r left join votaciones.voter_participation p "
           + "on p.election_id = r.election_id and p.user_id = r.user_id "
           + "where r.election_id = :electionId "
           + "group by r.department_code, r.municipality_code",

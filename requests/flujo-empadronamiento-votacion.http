@@ -1,53 +1,209 @@
-@baseUrl = http://localhost:8080/api
-@adminToken = REPLACE_WITH_ADMIN_TOKEN
-@citizenToken = REPLACE_WITH_CITIZEN_TOKEN
-@electionId = REPLACE_WITH_ELECTION_ID
-@presidentialCandidacyId = REPLACE_WITH_APPROVED_PRESIDENTIAL_CANDIDACY_ID
-@mayoralCandidacyId = REPLACE_WITH_APPROVED_MAYORAL_CANDIDACY_ID
-@departmentCode = 01
-@municipalityCode = 0101
+# Flujo de empadronamiento y voto.
+#   1-5  con la eleccion PROGRAMADA (flujo-elecciones.http paso 5)
+#   6-12 con la eleccion ABIERTA    (flujo-elecciones.http paso 7)
+# El ciudadano se empadrona en una mesa de su municipio de residencia segun RENAP
+# (0010043860905 vive en 0905). Las fechas viajan en el request.
+# En una base nueva, flujo-partidos-candidaturas.http crea primero la presidencial (id 1) y
+# despues la municipal (id 2); ajusta los IDs si tus datos son otros.
 
-### Empadronar al ciudadano; ejecutar despues de pasar la eleccion a PROGRAMADA
+@baseUrl = http://localhost:8080/api
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@citizenCui = 0010043860905
+@citizenPassword = hola123456
+# Ciudadano sin centro en su municipio (vive en 0914) para los casos negativos.
+@otherCitizenCui = 0100292350914
+@otherCitizenPassword = hola123456
+@electionId = 1
+@presidentialCandidacyId = 1
+@mayoralCandidacyId = 2
+@departmentCode = 09
+@municipalityCode = 0905
+@adminToken = {{adminLogin.response.body.$.token}}
+@citizenToken = {{citizenLogin.response.body.$.token}}
+@otherCitizenToken = {{otherCitizenLogin.response.body.$.token}}
+
+### 0A. Login del administrador -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 0B. Login del ciudadano votante -> 200
+# @name citizenLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 0C. Registro del segundo ciudadano (409 si ya existe o lo precargo el perfil demo) -> 201/409
+POST {{baseUrl}}/v1/users
+Content-Type: application/json
+
+{
+  "cui": "{{otherCitizenCui}}",
+  "email": "ciudadano.y@example.com",
+  "password": "{{otherCitizenPassword}}"
+}
+
+### 0D. Login del segundo ciudadano -> 200
+# @name otherCitizenLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{otherCitizenCui}}",
+  "password": "{{otherCitizenPassword}}"
+}
+
+# ===================== EMPADRONAMIENTO (eleccion PROGRAMADA) =====================
+
+### 1. Empadronar al ciudadano: se asigna centro y mesa de su municipio -> 201
 POST {{baseUrl}}/v1/elections/{{electionId}}/register
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
-  "registrationDate": "2027-03-14"
+  "registrationDate": "2027-03-01"
 }
 
-### Consultar el empadronamiento propio
+### 2. Consultar el empadronamiento propio (centro y mesa) -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/registration
 Authorization: Bearer {{citizenToken}}
 
-### Administrador consulta padron y ocupacion de mesas
+### 3. Administrador consulta padron y ocupacion de mesas -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?departmentCode={{departmentCode}}&municipalityCode={{municipalityCode}}&page=0&size=20
 Authorization: Bearer {{adminToken}}
 
-### Ciudadano consulta su papeleta; ejecutar despues de pasar la eleccion a ABIERTA
+### 4N. Empadronamiento duplicado -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-02"
+}
+
+### 5N. Sin mesa en el municipio de residencia del ciudadano -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{otherCitizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-02"
+}
+
+### 5N.1 Empadronamiento despues del limite -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{otherCitizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-16"
+}
+
+### 5N.2 Un ciudadano no consulta el padron -> 403
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?page=0&size=20
+Authorization: Bearer {{citizenToken}}
+
+### 5N.3 Participacion antes de abrir la jornada -> 409
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation
+
+# ======================== JORNADA (eleccion ABIERTA) ========================
+
+### 6. Papeleta personalizada: presidencia y alcaldia del municipio del votante -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/ballot
 Authorization: Bearer {{citizenToken}}
 
-### Emitir voto; candidaturas aprobadas deben corresponder al padron y municipio
+### 7N. Voto incompleto (una sola seleccion) -> 400
 POST {{baseUrl}}/v1/elections/{{electionId}}/votes
 Authorization: Bearer {{citizenToken}}
 Content-Type: application/json
 
 {
-  "evaluationDate": "2027-06-01T07:00:00-06:00",
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
   "selections": [
-    {
-      "publicOffice": "PRESIDENCIA",
-      "candidacyId": {{presidentialCandidacyId}},
-      "blank": false
-    },
-    {
-      "publicOffice": "ALCALDIA",
-      "candidacyId": {{mayoralCandidacyId}},
-      "blank": false
-    }
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presidentialCandidacyId}}, "blank": false }
   ]
 }
 
-### Consulta publica de participacion por departamento y municipio
+### 8N. Candidatura de otro cargo en la seleccion -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{mayoralCandidacyId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 9N. Voto fuera del horario de la jornada -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T19:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presidentialCandidacyId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayoralCandidacyId}}, "blank": false }
+  ]
+}
+
+### 10N. Ciudadano no empadronado no puede votar -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{otherCitizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": null, "blank": true },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 10. Emitir voto (una seleccion por cargo; "blank": true para votar en blanco) -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T09:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": {{presidentialCandidacyId}}, "blank": false },
+    { "publicOffice": "ALCALDIA", "candidacyId": {{mayoralCandidacyId}}, "blank": false }
+  ]
+}
+
+### 11N. Doble voto: un voto por ciudadano -> 409
+POST {{baseUrl}}/v1/elections/{{electionId}}/votes
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T10:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "candidacyId": null, "blank": true },
+    { "publicOffice": "ALCALDIA", "candidacyId": null, "blank": true }
+  ]
+}
+
+### 12. Participacion en tiempo real: nacional, departamental y municipal (publico) -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/participation
+
+### 13. Participacion filtrada por departamento y municipio -> 200
 GET {{baseUrl}}/v1/elections/{{electionId}}/participation?departmentCode={{departmentCode}}&municipalityCode={{municipalityCode}}
+
+### 14N. Sin resultados por candidato durante la jornada -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/results/preliminary?scope=NACIONAL&scopeCode=NACIONAL

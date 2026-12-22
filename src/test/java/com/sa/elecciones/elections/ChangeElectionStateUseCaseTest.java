@@ -92,18 +92,18 @@ class ChangeElectionStateUseCaseTest {
   }
 
   @Test
-  void configurationCannotEndBeforeVoterRegistrationDeadline() {
+  void configurationCannotBeScheduledBeforeCandidacyRegistrationDeadline() {
     givenCurrentState(ElectionState.CONFIGURACION);
 
     assertThrows(ElectionConflictException.class,
-        () -> useCase.execute(command(VOTER_DEADLINE.minusSeconds(1))));
+        () -> useCase.execute(command(CANDIDACY_DEADLINE.minusSeconds(1))));
 
     verify(changeRepository, never()).hasApprovedPresidency(1L);
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
   }
 
   @Test
-  void configurationCanBeScheduledAtVoterRegistrationDeadlineWhenReady() {
+  void configurationCanBeScheduledAtCandidacyDeadlineBeforeVoterRegistrationDeadline() {
     givenCurrentState(ElectionState.CONFIGURACION);
     when(changeRepository.hasApprovedPresidency(1L)).thenReturn(true);
     when(changeRepository.hasAnyStation(1L)).thenReturn(true);
@@ -114,12 +114,12 @@ class ChangeElectionStateUseCaseTest {
     when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    useCase.execute(command(VOTER_DEADLINE));
+    useCase.execute(command(CANDIDACY_DEADLINE));
 
     ArgumentCaptor<ElectionData> captor = ArgumentCaptor.forClass(ElectionData.class);
     verify(electionRepository).saveElection(captor.capture());
     assertEquals(ElectionState.PROGRAMADA, captor.getValue().state());
-    assertEquals(VOTER_DEADLINE, captor.getValue().updatedAt());
+    assertEquals(CANDIDACY_DEADLINE, captor.getValue().updatedAt());
     verify(changeRepository, never()).hasApprovedOffice(1L, PublicOffice.ALCALDIA, "0101");
   }
 

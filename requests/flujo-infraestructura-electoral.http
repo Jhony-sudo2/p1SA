@@ -1,14 +1,32 @@
+# Flujo de infraestructura electoral: centros de votacion y mesas (solo en CONFIGURACION).
+# El empadronamiento asigna mesa segun el municipio de residencia del ciudadano en RENAP:
+# el ciudadano de la coleccion (0010043860905) vive en 0905 (departamento 09), por eso los
+# centros se crean ahi. Los IDs se capturan con "# @name".
+
 @baseUrl = http://localhost:8080/api
-@adminToken = REPLACE_WITH_ADMIN_TOKEN
+@adminCui = 1234567894567
+@adminPassword = admin123456
 @electionCode = ELEC-2027
-@stationId = REPLACE_WITH_STATION_ID_FROM_CREATE
-@tableId = REPLACE_WITH_TABLE_ID_FROM_CREATE
+@departmentCode = 09
+@municipalityCode = 0905
+@adminToken = {{adminLogin.response.body.$.token}}
+@stationId = {{createStation.response.body.$.id}}
+@tableId = {{createTable.response.body.$.id}}
+@tempStationId = {{createTempStation.response.body.$.id}}
+@tempTableId = {{createTempTable.response.body.$.id}}
 
-### Listar centros de una eleccion
-GET {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
-Authorization: Bearer {{adminToken}}
+### 0. Login del administrador -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
 
-### Crear centro de votacion
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 1. Crear centro de votacion -> 201
+# @name createStation
 POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -17,12 +35,12 @@ Content-Type: application/json
   "code": "CENTRO-001",
   "name": "Escuela Central",
   "address": "Avenida Central 1-20",
-  "departmentCode": "01",
-  "municipalityCode": "0101",
-  "evaluationDate": "2026-12-21T12:00:00-06:00"
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}",
+  "evaluationDate": "2026-12-22T10:00:00-06:00"
 }
 
-### Actualizar centro
+### 2. Actualizar centro -> 200
 PUT {{baseUrl}}/v1/polling-stations/{{stationId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -31,16 +49,17 @@ Content-Type: application/json
   "code": "CENTRO-001",
   "name": "Escuela Central",
   "address": "Avenida Central 1-20, zona 1",
-  "departmentCode": "01",
-  "municipalityCode": "0101",
-  "evaluationDate": "2026-12-22T12:00:00-06:00"
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}",
+  "evaluationDate": "2026-12-22T10:15:00-06:00"
 }
 
-### Listar mesas del centro
-GET {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
+### 3. Listar centros de la eleccion -> 200
+GET {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
 Authorization: Bearer {{adminToken}}
 
-### Crear mesa con capacidad positiva
+### 4. Crear mesa con capacidad positiva -> 201
+# @name createTable
 POST {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -48,24 +67,123 @@ Content-Type: application/json
 {
   "code": "MESA-01",
   "capacity": 50,
-  "evaluationDate": "2026-12-21T12:00:00-06:00"
+  "evaluationDate": "2026-12-22T10:30:00-06:00"
 }
 
-### Actualizar mesa
+### 5. Actualizar mesa -> 200
 PUT {{baseUrl}}/v1/electoral-tables/{{tableId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "code": "MESA-01",
-  "capacity": 50,
-  "evaluationDate": "2026-12-22T12:00:00-06:00"
+  "capacity": 60,
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
 }
 
-### Eliminar mesa; requiere que no haya registros asignados
-DELETE {{baseUrl}}/v1/electoral-tables/{{tableId}}
+### 6. Listar mesas del centro -> 200
+GET {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
 Authorization: Bearer {{adminToken}}
 
-### Eliminar centro; requiere que no tenga mesas
-DELETE {{baseUrl}}/v1/polling-stations/{{stationId}}
+### 7. Centro temporal para demostrar la eliminacion -> 201
+# @name createTempStation
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-TEMP",
+  "name": "Centro temporal",
+  "address": "Sin direccion",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}",
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### 8. Mesa temporal -> 201
+# @name createTempTable
+POST {{baseUrl}}/v1/polling-stations/{{tempStationId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-T",
+  "capacity": 5,
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### 9N. Eliminar un centro que todavia tiene mesas -> 409
+DELETE {{baseUrl}}/v1/polling-stations/{{tempStationId}}
+Authorization: Bearer {{adminToken}}
+
+### 9. Eliminar mesa; requiere que no haya registros asignados -> 204
+DELETE {{baseUrl}}/v1/electoral-tables/{{tempTableId}}
+Authorization: Bearer {{adminToken}}
+
+### 10. Eliminar centro sin mesas -> 204
+DELETE {{baseUrl}}/v1/polling-stations/{{tempStationId}}
+Authorization: Bearer {{adminToken}}
+
+# ============================== CASOS NEGATIVOS ==============================
+
+### N1. Municipio que no pertenece al departamento -> 409
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "CENTRO-ERR",
+  "name": "Centro invalido",
+  "address": "Sin direccion",
+  "departmentCode": "01",
+  "municipalityCode": "{{municipalityCode}}",
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### N2. Mesa con capacidad 0 -> 400
+POST {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-0",
+  "capacity": 0,
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### N3. Codigo de mesa repetido en el centro -> 409
+POST {{baseUrl}}/v1/polling-stations/{{stationId}}/tables
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 10,
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### N4. Crear centro sin token -> 401
+POST {{baseUrl}}/v1/elections/{{electionCode}}/polling-stations
+Content-Type: application/json
+
+{
+  "code": "CENTRO-401",
+  "name": "Centro",
+  "address": "Sin direccion",
+  "departmentCode": "{{departmentCode}}",
+  "municipalityCode": "{{municipalityCode}}",
+  "evaluationDate": "2026-12-22T11:00:00-06:00"
+}
+
+### N5. Estructura congelada: modificar una mesa con la eleccion PROGRAMADA -> 409
+# Ejecutar despues de programar la eleccion (flujo-elecciones.http, paso 5).
+# En CONFIGURACION esta misma solicitud solo actualiza la capacidad (200), no crea datos.
+PUT {{baseUrl}}/v1/electoral-tables/{{tableId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "MESA-01",
+  "capacity": 60,
+  "evaluationDate": "2027-02-17T09:00:00-06:00"
+}

@@ -170,17 +170,30 @@ class VotacionesEndpointTest {
             useCase, pdfRenderer);
 
     org.springframework.http.ResponseEntity<?> json =
-        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", " json ");
+        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", " json ", null);
     org.springframework.http.ResponseEntity<?> pdf =
-        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", "pdf");
+        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", "pdf", null);
 
     assertEquals(MediaType.APPLICATION_JSON, json.getHeaders().getContentType());
     assertEquals(MediaType.APPLICATION_PDF, pdf.getHeaders().getContentType());
     assertEquals("attachment; filename=final-results-1.pdf",
         pdf.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION));
     assertThrows(IllegalArgumentException.class,
-        () -> endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", "csv"));
+        () -> endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", "csv", null));
     verify(pdfRenderer).render(results);
+
+    org.springframework.http.ResponseEntity<?> pdfByAccept =
+        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", null, "application/pdf");
+    org.springframework.http.ResponseEntity<?> jsonByAccept =
+        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", null, "application/json");
+    org.springframework.http.ResponseEntity<?> jsonByDefault =
+        endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", null, "*/*");
+
+    assertEquals(MediaType.APPLICATION_PDF, pdfByAccept.getHeaders().getContentType());
+    assertEquals(MediaType.APPLICATION_JSON, jsonByAccept.getHeaders().getContentType());
+    assertEquals(MediaType.APPLICATION_JSON, jsonByDefault.getHeaders().getContentType());
+    assertThrows(IllegalArgumentException.class,
+        () -> endpoint.handle(ELECTION_ID, "NACIONAL", "NACIONAL", null, "text/csv"));
   }
 
   private PublishedElectionResultsData publishedResults(String state) {

@@ -26,7 +26,7 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
       return true;
     }
     if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-      return unauthorized(response);
+      return unauthorized(request, response);
     }
 
     String token = authHeader.substring(7);
@@ -39,13 +39,13 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
       }
 
       if (verifiedToken.userId() == null) {
-        return unauthorized(response);
+        return unauthorized(request, response);
       }
       request.setAttribute("userId", verifiedToken.userId());
       request.setAttribute("roles", verifiedToken.roles());
       return true;
     } catch (InvalidTokenException exception) {
-      return unauthorized(response);
+      return unauthorized(request, response);
     }
   }
 
@@ -63,8 +63,22 @@ public class HeaderAuthInterceptor implements HandlerInterceptor {
         || "GET".equals(method) && path.matches(".*/v1/elections/[^/]+/results/(preliminary|final)");
   }
 
-  private boolean unauthorized(HttpServletResponse response) {
+  private boolean unauthorized(HttpServletRequest request, HttpServletResponse response) {
     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    response.setContentType("application/problem+json");
+    response.setCharacterEncoding("UTF-8");
+    response.setHeader("WWW-Authenticate", "Bearer");
+    try {
+      response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,"
+          + "\"detail\":\"A valid Bearer token is required\",\"instance\":\""
+          + escape(request.getRequestURI()) + "\"}");
+    } catch (java.io.IOException ignored) {
+      // The status code is already set; the body is best effort.
+    }
     return false;
+  }
+
+  private static String escape(String value) {
+    return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
   }
 }

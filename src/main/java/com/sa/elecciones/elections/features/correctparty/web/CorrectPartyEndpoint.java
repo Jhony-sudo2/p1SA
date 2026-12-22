@@ -2,6 +2,7 @@ package com.sa.elecciones.elections.features.correctparty.web;
 
 import com.sa.elecciones.elections.features.correctparty.application.CorrectPartyUseCase;
 import jakarta.validation.Valid;
+import com.sa.elecciones.shared.decorators.RequireRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ public class CorrectPartyEndpoint {
   }
 
   @PutMapping(path = "/v1/parties/{partyId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Corregir una solicitud de partido observada",
       description = "Permite al representante reemplazar los datos y archivos de una solicitud observada. evaluationDate se envia en el formulario multipart y se valida contra el plazo de inscripcion.",
       security = @SecurityRequirement(name = "bearerAuth"))
@@ -32,7 +34,7 @@ public class CorrectPartyEndpoint {
       @ApiResponse(responseCode = "200", description = "Solicitud corregida y reenviada a revisión"),
       @ApiResponse(responseCode = "400", description = "Campos, logo o documento inválidos"),
       @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
-      @ApiResponse(responseCode = "403", description = "La solicitud pertenece a otro representante"),
+      @ApiResponse(responseCode = "403", description = "La solicitud pertenece a otro representante o el usuario no es ciudadano"),
       @ApiResponse(responseCode = "404", description = "Partido no encontrado"),
       @ApiResponse(responseCode = "409", description = "La solicitud no está observada o hay datos duplicados"),
       @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")

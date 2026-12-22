@@ -33,8 +33,11 @@ public class IntegrationExceptionHandler {
       problem.setProperty("upstreamStatus", exception.upstreamStatusCode());
     }
 
-    LOGGER.warn("RENAP integration failure type={} upstreamStatus={}",
-        exception.failureType(), exception.upstreamStatusCode(), exception);
+    // Sin la traza: el mensaje de la causa incluye la URL consultada (/citizens/{cui}) y el cuerpo
+    // de RENAP, y el CUI es un dato personal que no debe quedar en los logs.
+    LOGGER.warn("RENAP integration failure type={} upstreamStatus={} cause={}",
+        exception.failureType(), exception.upstreamStatusCode(),
+        exception.getCause() == null ? "none" : exception.getCause().getClass().getSimpleName());
 
     ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
     if (status == HttpStatus.SERVICE_UNAVAILABLE
@@ -57,7 +60,10 @@ public class IntegrationExceptionHandler {
     if (upstreamStatusCode == null) {
       return HttpStatus.BAD_GATEWAY;
     }
-    if (upstreamStatusCode == HttpStatus.SERVICE_UNAVAILABLE.value()) {
+    // 429: RENAP limita la frecuencia de consultas; es una indisponibilidad temporal y el
+    // cliente debe reintentar (se propaga Retry-After), no un error de la respuesta de RENAP.
+    if (upstreamStatusCode == HttpStatus.SERVICE_UNAVAILABLE.value()
+        || upstreamStatusCode == HttpStatus.TOO_MANY_REQUESTS.value()) {
       return HttpStatus.SERVICE_UNAVAILABLE;
     }
     if (upstreamStatusCode == HttpStatus.GATEWAY_TIMEOUT.value()

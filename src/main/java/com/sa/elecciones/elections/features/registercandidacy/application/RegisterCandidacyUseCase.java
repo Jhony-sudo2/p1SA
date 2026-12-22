@@ -18,6 +18,8 @@ import com.sa.elecciones.elections.domain.PublicOffice;
 import com.sa.elecciones.integrations.renap.api.Citizen;
 import com.sa.elecciones.integrations.renap.api.IRenap;
 import com.sa.elecciones.territories.application.api.ITerritoryService;
+import com.sa.elecciones.users.application.api.IUserLookUp;
+import com.sa.elecciones.users.application.model.UserModel;
 import java.time.OffsetDateTime;
 import java.time.Period;
 import java.util.UUID;
@@ -33,11 +35,12 @@ public class RegisterCandidacyUseCase {
   private final IRenap renap;
   private final IFileStorage fileStorage;
   private final IPollingStationRepository stationRepository;
+  private final IUserLookUp userLookUp;
 
   public RegisterCandidacyUseCase(IElectionRepository electionRepository,
       IPartyRepository partyRepository, ICandidacyRepository candidacyRepository,
       ITerritoryService territoryService, IRenap renap, IFileStorage fileStorage,
-      IPollingStationRepository stationRepository) {
+      IPollingStationRepository stationRepository, IUserLookUp userLookUp) {
     this.electionRepository = electionRepository;
     this.partyRepository = partyRepository;
     this.candidacyRepository = candidacyRepository;
@@ -45,6 +48,7 @@ public class RegisterCandidacyUseCase {
     this.renap = renap;
     this.fileStorage = fileStorage;
     this.stationRepository = stationRepository;
+    this.userLookUp = userLookUp;
   }
 
   @Transactional
@@ -122,6 +126,7 @@ public class RegisterCandidacyUseCase {
     if (command.candidateCui() == null || !command.candidateCui().matches("\\d{13}")) {
       throw new IllegalArgumentException("Candidate CUI must contain 13 digits");
     }
+    ensureCandidateIsNotRepresentative(command.representativeId(), command.candidateCui());
     Citizen citizen = renap.findCitizenByCui(command.candidateCui())
         .orElseThrow(() -> new ElectionConflictException("Candidate was not found in RENAP"));
     if (!citizen.enabled() || citizen.birthDate() == null) {
@@ -130,6 +135,15 @@ public class RegisterCandidacyUseCase {
     int age = Period.between(citizen.birthDate(), election.startDate().toLocalDate()).getYears();
     if (age < 18) {
       throw new ElectionConflictException("Candidate must be at least 18 on election day");
+    }
+  }
+
+  private void ensureCandidateIsNotRepresentative(Long representativeId, String candidateCui) {
+    String representativeCui = userLookUp.findById(representativeId)
+        .map(UserModel::cui)
+        .orElseThrow(() -> new ElectionNotFoundException("Representative account not found"));
+    if (representativeCui != null && representativeCui.trim().equals(candidateCui.trim())) {
+      throw new ElectionConflictException("The party representative cannot be its own candidate");
     }
   }
 

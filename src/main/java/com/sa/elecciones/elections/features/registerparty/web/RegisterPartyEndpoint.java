@@ -2,6 +2,7 @@ package com.sa.elecciones.elections.features.registerparty.web;
 
 import com.sa.elecciones.elections.features.registerparty.application.RegisterPartyUseCase;
 import jakarta.validation.Valid;
+import com.sa.elecciones.shared.decorators.RequireRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +30,7 @@ public class RegisterPartyEndpoint {
   @PostMapping(path = "/v1/elections/{electionCode}/parties",
       consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Registrar un partido",
       description = "Registra un partido antes del cierre de inscripcion, usando evaluationDate del formulario multipart; logo y documentacion tambien se envian como archivos multipart.",
       security = @SecurityRequirement(name = "bearerAuth"))
@@ -36,6 +38,7 @@ public class RegisterPartyEndpoint {
       @ApiResponse(responseCode = "201", description = "Partido registrado y enviado a revisión"),
       @ApiResponse(responseCode = "400", description = "Campos, logo o documento inválidos"),
       @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
+      @ApiResponse(responseCode = "403", description = "Solo un ciudadano puede actuar como representante"),
       @ApiResponse(responseCode = "404", description = "Elección no encontrada"),
       @ApiResponse(responseCode = "409", description = "Registro cerrado o datos duplicados"),
       @ApiResponse(responseCode = "503", description = "El almacenamiento local de archivos no está disponible")

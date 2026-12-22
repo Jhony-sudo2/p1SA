@@ -11,6 +11,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +55,8 @@ public class BallotJpaEntity {
       ballotToken = UUID.randomUUID().toString();
     }
     if (createdAt == null) {
-      createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+      // Only the date is kept: an exact timestamp would order ballots like voter_participation.
+      createdAt = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS);
     }
   }
 }
