@@ -6,7 +6,6 @@ import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.domain.Election;
 import com.sa.elecciones.elections.domain.ElectionState;
-import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

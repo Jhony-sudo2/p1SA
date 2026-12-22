@@ -10,7 +10,6 @@ import com.sa.elecciones.elections.application.port.out.IPollingStationRepositor
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.managetables.application.port.out.IManageElectoralTablesRepository;
 import java.time.OffsetDateTime;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

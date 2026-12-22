@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.sa.elecciones.shared.security.errors.InvalidTokenException;
 import com.sa.elecciones.territories.application.exception.TerritoryNotFoundException;
 import com.sa.elecciones.users.application.exception.CuiDisabledException;
 import com.sa.elecciones.users.application.exception.EmailAlreadyExistsException;

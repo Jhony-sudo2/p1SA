@@ -11,7 +11,6 @@ import com.sa.elecciones.elections.domain.PublicOffice;
 import com.sa.elecciones.elections.features.managepollingstations.application.port.out.IManagePollingStationsRepository;
 import com.sa.elecciones.territories.application.api.ITerritoryService;
 import java.time.OffsetDateTime;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

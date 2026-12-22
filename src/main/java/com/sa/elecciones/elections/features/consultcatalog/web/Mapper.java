@@ -6,7 +6,6 @@ import com.sa.elecciones.elections.application.model.PageData;
 import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.features.consultcatalog.application.ConsultElectionCatalogQuery;
 import com.sa.elecciones.elections.features.consultcatalog.application.ConsultElectionCatalogResult;
-import java.util.List;
 import java.util.function.Function;
 
 public final class Mapper {
