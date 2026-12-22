@@ -133,6 +133,3 @@ otro público.
 | [ADR-0002](docs/adr/0002-integraciones-externas.md) | Selección de servicios externos |
 | [Estrategia RENAP](docs/estrategia-renap.md) | Estrategia, duplicados, vigencia, errores y datos personales |
 | [Consistencia y privacidad del voto](docs/consistencia-privacidad-voto.md) | Una papeleta por ciudadano y secreto del voto |
-| [Pruebas](docs/pruebas.md) | Unitarias, API, integración y cobertura |
-| [API de elecciones](docs/modulo-elecciones-api.md) | Endpoints, roles y reglas del módulo de elecciones |
-| [Evidencias](docs/evidencias/README.md) | Lista de capturas de integraciones y entrega |
