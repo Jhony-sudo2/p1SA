@@ -3,24 +3,6 @@
 # Ejecutar con REST Client (VS Code) de arriba hacia abajo. Cada titulo indica el codigo
 # HTTP esperado ("-> 201"). Tokens e IDs se capturan con "# @name". Todas las fechas viajan en
 # el request (evaluationDate, registrationDate, publicationDate).
-#
-# Requisitos previos:
-#   * Base de datos sin otra eleccion sin publicar (el sistema admite una sola a la vez).
-#   * Perfil demo (SPRING_PROFILES_ACTIVE=demo): precarga las cuentas de ciudadanos (incluidas las
-#     10 de este archivo) con la contrasena ficticia hola123456. Sin el perfil, la seccion 1 las registra.
-#   * Si antes ejecutaste scripts/carga-datos-minimos.py, su eleccion queda PUBLICADA y no estorba.
-#   * Admin y revisor creados al arrancar (INITIAL_USERS_ENABLED=true y variables INITIAL_*);
-#     ajusta @adminCui/@adminPassword y @reviewerCui/@reviewerPassword a tu .env.
-#   * RENAP puede presentar fallos o demoras aleatorias y limite de frecuencia (429/503/504 en
-#     Problem Details): si una solicitud que consulta RENAP responde asi, vuelve a ejecutarla.
-#
-# Datos (CUI del servicio RENAP del curso; el municipio de RENAP decide la mesa):
-#   Departamento 01: municipios 0102 y 0105 | Departamento 09: municipios 0905 y 0907
-#   Votantes: V1..V8 (dos por municipio). V8 se empadrona pero no vota (abstencion).
-#   Partido A (representante V1), Partido B (representante V5),
-#   Partido C (representante V6) se RECHAZA y V6 presenta una nueva solicitud: Partido D.
-#   Cada partido: 1 presidencia + 1 alcaldia en cada municipio (15 candidaturas aprobadas).
-#
 # Resultado esperado (7 papeletas):
 #   Presidencia nacional: A 3 (42.86%), B 2 (28.57%), D 1 (14.29%), blanco 1 (14.29%)
 #   Presidencia depto 01: 3 papeletas | depto 09: 4 papeletas (1 en blanco)
@@ -31,7 +13,7 @@
 @adminCui = 1234567894567
 @adminPassword = admin123456
 @reviewerCui = 1234567894561
-@reviewerPassword = CAMBIAR_POR_INITIAL_REVIEWER_1_PASSWORD
+@reviewerPassword = admin123456
 @citizenPassword = hola123456
 @v1Cui = 0010043860905
 @v2Cui = 0100155920907
@@ -62,8 +44,8 @@
 @cand14Cui = 3000377970104
 @cand15Cui = 3077320430106
 # CUI reservados de RENAP entregados por el curso (fallo deterministico y demora).
-@renapFailureCui = CAMBIAR_POR_CUI_RESERVADO_DE_FALLO
-@renapTimeoutCui = CAMBIAR_POR_CUI_RESERVADO_DE_DEMORA
+@renapFailureCui = 9999999990001
+@renapTimeoutCui = 9999999990003
 
 @adminToken = {{adminLogin.response.body.$.token}}
 @reviewerToken = {{reviewerLogin.response.body.$.token}}
@@ -144,96 +126,6 @@ Content-Type: application/json
 {
   "cui": "{{v1Cui}}",
   "email": "votante1@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V2 Cuenta del ciudadano V2: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v2Cui}}",
-  "email": "votante2@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V3 Cuenta del ciudadano V3: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v3Cui}}",
-  "email": "votante3@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V4 Cuenta del ciudadano V4: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v4Cui}}",
-  "email": "votante4@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V5 Cuenta del ciudadano V5: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v5Cui}}",
-  "email": "votante5@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V6 Cuenta del ciudadano V6: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v6Cui}}",
-  "email": "votante6@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V7 Cuenta del ciudadano V7: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v7Cui}}",
-  "email": "votante7@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3V8 Cuenta del ciudadano V8: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{v8Cui}}",
-  "email": "votante8@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3NoTable Cuenta del ciudadano NoTable: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{noTableCui}}",
-  "email": "sin.mesa@example.com",
-  "password": "{{citizenPassword}}"
-}
-
-### 1.3Minor Cuenta del ciudadano Minor: 409 si el perfil demo la precargo, 201 si no -> 201/409
-POST {{baseUrl}}/v1/users
-Content-Type: application/json
-
-{
-  "cui": "{{minorCui}}",
-  "email": "menor@example.com",
   "password": "{{citizenPassword}}"
 }
 

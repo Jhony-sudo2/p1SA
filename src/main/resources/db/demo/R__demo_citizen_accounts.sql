@@ -2,12 +2,12 @@
 -- classpath:db/demo a spring.flyway.locations). Nunca se ejecutan en el perfil por defecto.
 --
 -- 51 cuentas de ciudadanos (rol USER) con CUI que existen en el servicio RENAP del curso: los 50
--- votantes de la carga de datos minimos (scripts/carga-datos-minimos.py) y un menor de edad que la
+-- votantes de los datos minimos (demo/eleccion-datos-minimos.sql) y un menor de edad que la
 -- coleccion usa como caso negativo.
 -- Se guarda solo lo que exige users.users: el nombre es ficticio, y la fecha de nacimiento y el
--- municipio los sigue tomando de RENAP el empadronamiento. Elecciones, centros, mesas, partidos,
--- candidaturas, empadronamientos y votos se crean por la API (script de carga y coleccion requests/):
--- requieren archivos en MinIO y consultas a RENAP, y sembrar papeletas iria contra el secreto del voto.
+-- municipio los sigue tomando de RENAP el empadronamiento. La eleccion de datos minimos no va aqui:
+-- la carga DemoElectionDataLoader al terminar el arranque, porque necesita las cuentas iniciales de
+-- admin y revisor y los archivos de ejemplo en Silo.
 --
 -- Contrasena ficticia de demostracion de todas las cuentas: hola123456 (hash BCrypt, factor 10).
 -- Correo: ${demo_email_local}+NN@${demo_email_domain}; se configura con DEMO_EMAIL_LOCAL y

@@ -66,30 +66,25 @@ docker compose pull app
 docker compose up -d --no-build
 ```
 
-## Perfil de demostración
+## Perfil de demostración y datos ficticios mínimos
 
-Con `SPRING_PROFILES_ACTIVE=demo`, Flyway agrega `db/demo` y carga 51 cuentas de ciudadano con CUI
-del RENAP del curso y la contraseña ficticia `hola123456`. El perfil por defecto no carga datos de
-demostración. Elección, centros, mesas, partidos, candidaturas, empadronamientos y votos se crean por
-la API, con el script de carga y con la colección. Detalle en [requests/README.md](requests/README.md#perfil-de-demostración).
+`compose.yaml` arranca por defecto con `SPRING_PROFILES_ACTIVE=demo`. Con `INITIAL_USERS_ENABLED=true`
+y las cuentas `INITIAL_*` definidas, la aplicación queda con los datos mínimos del enunciado **sin
+ejecutar ningún script**:
 
-## Datos ficticios mínimos
+- Flyway agrega `db/demo` y carga 51 cuentas de ciudadano, con CUI del RENAP del curso y la
+  contraseña ficticia `hola123456`.
+- Al terminar el arranque, `DemoElectionDataLoader` ejecuta `demo/eleccion-datos-minimos.sql` en una
+  transacción y crea la elección `ELEC-CARGA-2027` completa y PUBLICADA:
+  - 3 partidos aprobados, y solicitudes pendientes, observadas y rechazadas;
+  - 39 centros y 39 mesas en 39 municipios de 6 departamentos;
+  - 50 empadronados y 30 papeletas, con resultados definitivos publicados.
+- Solo carga si la elección no existe, así que reiniciar no duplica nada.
 
-Con la aplicación arrancada con `SPRING_PROFILES_ACTIVE=demo` (sobre una base sin elección en curso):
-
-```powershell
-python scripts/carga-datos-minimos.py            # opcional: --base-url http://localhost:8080/api
-```
-
-Carga por la API la elección `ELEC-CARGA-2027` completa, cerrada, escrutada y publicada:
-- 3 partidos aprobados, y solicitudes pendientes, observadas y rechazadas;
-- 39 centros y 39 mesas en 39 municipios de 6 departamentos;
-- 50 empadronados y 30 papeletas.
-
-Requiere Python 3.9 o superior y tarda alrededor de 1 a 2 minutos, porque reintenta los fallos
-temporales de RENAP. Toma las credenciales de administrador y revisor de `.env`. Envía cerca de 100
-correos (revisiones y empadronamientos) a `<DEMO_EMAIL_LOCAL>+NN@<DEMO_EMAIL_DOMAIN>`. Tabla
-completa en el [manual técnico](docs/manual-tecnico.md#datos-ficticios).
+Sin Docker (`.\mvnw.cmd spring-boot:run`), el perfil también se toma de `SPRING_PROFILES_ACTIVE` en
+`.env`. Para arrancar sin datos de demostración, define `SPRING_PROFILES_ACTIVE=default` en `.env`. Tabla
+completa en el [manual técnico](docs/manual-tecnico.md#datos-ficticios) y detalle de las cuentas en
+[requests/README.md](requests/README.md#perfil-de-demostración).
 
 ## Colección de peticiones
 

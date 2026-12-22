@@ -3,6 +3,9 @@ spring:
     name: elecciones
   config:
     import: optional:file:.env[.properties]
+  # Toma SPRING_PROFILES_ACTIVE tambien del .env (p. ej. demo al ejecutar con mvnw spring-boot:run).
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:default}
   flyway:
     enabled: true
     baseline-on-migrate: true

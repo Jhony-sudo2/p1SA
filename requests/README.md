@@ -9,9 +9,9 @@ cualquier dia real.
 ## Preparacion
 
 1. Arranca la aplicacion con Docker Compose usando una base de datos sin otra eleccion sin publicar
-   (el sistema admite una sola a la vez). Si quieres los datos minimos, ejecuta antes
-   `python scripts/carga-datos-minimos.py`: deja su eleccion PUBLICADA y no interfiere. Recomendado: `SPRING_PROFILES_ACTIVE=demo`, que precarga
-   las cuentas de los ciudadanos de prueba (ver "Perfil de demostración").
+   (el sistema admite una sola a la vez). Compose arranca con `SPRING_PROFILES_ACTIVE=demo`, que
+   precarga las cuentas de los ciudadanos de prueba y la eleccion `ELEC-CARGA-2027` con los datos
+   minimos. Esa eleccion queda PUBLICADA y no interfiere (ver "Perfil de demostración").
 2. En `.env` activa `INITIAL_USERS_ENABLED=true` y define admin y revisores (`INITIAL_*`).
 3. En cada archivo ajusta las variables de credenciales a tu `.env`: `@adminCui`, `@adminPassword`,
    `@reviewerCui` y `@reviewerPassword` (marcada `CAMBIAR_POR_...`).
@@ -102,15 +102,17 @@ configura con `DEMO_EMAIL_LOCAL` y `DEMO_EMAIL_DOMAIN` (por defecto `ciudadano.d
 recibir las notificaciones en un buzon de prueba. Es idempotente: no duplica cuentas por CUI ni por
 correo.
 
-Los datos minimos del enunciado (50 empadronados, 30 papeletas, 6+ centros, 12+ mesas, solicitudes
-pendientes, observadas y rechazadas) los carga `scripts/carga-datos-minimos.py` por la API, en la
-eleccion `ELEC-CARGA-2027`, que termina PUBLICADA. Ejecutalo antes de esta coleccion.
+Al terminar el arranque, `DemoElectionDataLoader` carga los datos minimos del enunciado (50
+empadronados, 30 papeletas, 6+ centros, 12+ mesas, y solicitudes pendientes, observadas y rechazadas)
+en la eleccion `ELEC-CARGA-2027`, que queda PUBLICADA:
+- Los carga desde `src/main/resources/demo/eleccion-datos-minimos.sql`, en una transaccion y solo si
+  la eleccion no existe.
+- Sube a Silo los archivos de ejemplo de partidos y candidaturas.
+- Necesita las cuentas de admin y revisor de las variables `INITIAL_*`. Sin ellas no carga la
+  eleccion y lo avisa en el log.
+- Las papeletas no guardan al votante y se insertan en orden aleatorio, igual que por la API.
 
-No se siembran por SQL elecciones, centros, partidos, candidaturas, empadronamientos ni votos: se
-crean por la API (asi se demuestra su creacion), partidos y candidaturas
-requieren archivos en MinIO, el empadronamiento consulta RENAP y sembrar papeletas iria contra el
-secreto del voto. Admin y revisores siguen saliendo de las variables `INITIAL_*`. En el perfil por
-defecto no se carga ningun dato de demostracion.
+En el perfil por defecto no se carga ningun dato de demostracion.
 
 ## Resultados definitivos en PDF
 
